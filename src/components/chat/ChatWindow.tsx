@@ -3,9 +3,10 @@ import ReactMarkdown from 'react-markdown';
 import rehypeHighlight from 'rehype-highlight';
 import rehypeHighlightCodeLines from 'rehype-highlight-code-lines';
 import 'highlight.js/styles/atom-one-dark.css';
+import type { UIMessage } from 'ai';
 
 interface ChatWindowProps {
-  messages: { id: string; role: string; content: string }[];
+  messages: UIMessage[];
 }
 
 const ChatWindow = ({ messages }: ChatWindowProps) => {
@@ -32,7 +33,10 @@ const ChatWindow = ({ messages }: ChatWindowProps) => {
               <ReactMarkdown
                 rehypePlugins={[rehypeHighlight, rehypeHighlightCodeLines]}
               >
-                {m.content}
+                {m.parts
+                  .filter((part) => part.type === 'text')
+                  .map((part) => part.text)
+                  .join('')}
               </ReactMarkdown>
             </div>
           </div>
