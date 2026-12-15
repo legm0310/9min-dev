@@ -1,4 +1,4 @@
-// 이더리움 관계망 초안의 예시 노드와 군집 데이터를 정의한다.
+// 이더리움 관계망의 대표 노드와 군집 위치를 정의한다.
 
 export type GroupId = 'rules' | 'prysm' | 'engine' | 'geth' | 'storage';
 
@@ -245,19 +245,24 @@ export const flowSteps = [
     description: 'Prysm이 제안의 기준이 될 헤드를 선택합니다.',
   },
   {
-    label: '페이로드 요청',
-    nodeId: 'engine',
-    description: 'Prysm이 Engine API를 통해 Geth에 실행 페이로드를 요청합니다.',
+    label: '빌드 요청',
+    nodeId: 'fcu',
+    description: '캐시된 payloadId가 없으면 Prysm이 forkchoiceUpdated로 빌드를 요청합니다.',
   },
   {
-    label: 'EVM 실행',
-    nodeId: 'evm',
-    description: 'Geth가 트랜잭션을 실행하고 상태 변화를 계산합니다.',
+    label: '페이로드 생성',
+    nodeId: 'payload',
+    description: 'Geth가 실행 블록 후보를 빌드하고 payloadId로 식별합니다.',
+  },
+  {
+    label: '페이로드 회수',
+    nodeId: 'getPayload',
+    description: 'Prysm이 getPayload로 빌드된 실행 페이로드를 회수합니다.',
   },
   {
     label: '블록 전파',
     nodeId: 'proposal',
-    description: '구성된 블록을 합의 네트워크에 전파합니다.',
+    description: '검증자가 블록에 서명하고 Prysm이 제안을 제출합니다.',
   },
 ];
 

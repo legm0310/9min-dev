@@ -1,0 +1,21 @@
+/* Geth·Prysm의 전체 디렉터리 목록을 Atlas 색상으로 표시한다. */
+.page { min-height: calc(100vh - 5rem); background: #222125; color: #f7f8fa; }
+.inner { max-width: 1300px; margin: auto; padding: 32px 24px 70px; }
+.back { color: #17c5d8; font-size: 14px; }
+.inner h1 { margin: 28px 0 10px; font-size: clamp(30px, 4vw, 44px); }
+.inner > p { max-width: 780px; color: #c7cad0; line-height: 1.75; }
+.baseline { margin: 20px 0 28px; color: #17c5d8; font-size: 13px; }
+.filters { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 15px; }
+.filters label { display: grid; gap: 7px; font-size: 12px; color: #adb1ba; }
+.filters select, .filters input { min-width: 190px; padding: 9px 11px; border: 1px solid #4c5058; border-radius: 6px; background: #30343a; color: white; font-size: 13px; }
+.filters input { min-width: 260px; }
+.count { font-size: 12px; }
+.tableWrap { overflow-x: auto; border: 1px solid #42444c; border-radius: 8px; }
+.tableWrap table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tableWrap th { text-align: left; color: #adb1ba; background: #292a30; font-weight: 600; }
+.tableWrap th, .tableWrap td { padding: 11px 14px; border-bottom: 1px solid #3b3e45; }
+.tableWrap td:nth-child(2) { max-width: 450px; overflow-wrap: anywhere; }
+.tableWrap td a { color: #80deeb; }
+.tableWrap td a:hover { text-decoration: underline; }
+.tableWrap tbody tr:hover { background: #2b3036; }
+@media (max-width: 650px) { .inner { padding: 22px 14px 50px; } .filters { display: grid; } .filters select, .filters input { width: 100%; } .tableWrap table { min-width: 740px; } }

@@ -2,6 +2,8 @@
 // 이더리움 관계망 초안의 탐색과 흐름 재생을 제공한다.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
+import { analysisHref, baseline, entries, flows } from './analysis-data';
 import {
   flowSteps,
   groups,
@@ -16,6 +18,7 @@ import styles from './EthereumAtlas.module.css';
 const allGroups = groups.map((group) => group.id);
 const anchorIds = new Set<GroupId>(allGroups);
 const nodeMap = new Map(nodes.map((node) => [node.id, node]));
+const analysisMap = new Map(entries.map((entry) => [entry.id, entry]));
 const flowPath = 'M 220 395 C 270 420 325 440 400 410 S 515 385 585 390';
 
 export default function EthereumAtlas() {
@@ -48,6 +51,7 @@ export default function EthereumAtlas() {
   }, [playing]);
 
   const selected = nodeMap.get(selectedId) ?? nodes[0];
+  const selectedAnalysis = analysisMap.get(selected.id);
   const selectedGroup = groups.find((group) => group.id === selected.group)!;
   const searchResults = useMemo(() => {
     const term = query.trim().toLowerCase();
@@ -87,7 +91,7 @@ export default function EthereumAtlas() {
       <div className={styles.titleBar}>
         <div className={styles.titleRow}>
           <h1>Ethereum Atlas</h1>
-          <span className={styles.demoLabel}>화면 구성 초안 · 예시 데이터</span>
+          <span className={styles.demoLabel}>Geth {baseline.geth} · Prysm {baseline.prysm} · {baseline.network}</span>
         </div>
         <div className={styles.tabs} aria-label="지도 보기 방식">
           <button
@@ -174,6 +178,13 @@ export default function EthereumAtlas() {
           <p className={styles.hint}>
             노드를 선택하거나 지도를 끌어서 탐색할 수 있습니다.
           </p>
+          <Link className={styles.inventoryLink} href="/ethereum/modules">전체 디렉터리 보기 →</Link>
+          <h3>실행 흐름</h3>
+          <div className={styles.flowList}>
+            {flows.map((flow) => (
+              <Link key={flow.id} href={analysisHref(flow)}>{flow.title}<span>↗</span></Link>
+            ))}
+          </div>
         </aside>
 
         <section className={styles.mapPanel} aria-label="이더리움 관계망">
@@ -396,15 +407,23 @@ export default function EthereumAtlas() {
               {selectedGroup.label}
             </span>
             <h3>{selected.label}</h3>
-            <p>{selected.description}</p>
+            <p>{selectedAnalysis?.summary ?? selected.description}</p>
+            {selectedAnalysis && (
+              <>
+                <span className={styles.status}>{selectedAnalysis.status}</span>
+                <Link className={styles.analysisLink} href={analysisHref(selectedAnalysis)}>
+                  상세 분석 보기 →
+                </Link>
+              </>
+            )}
             <div className={styles.detailBox}>
               <span>현재 흐름</span>
               <strong>{flowSteps[step].label}</strong>
               <p>{flowSteps[step].description}</p>
             </div>
-            <p className={styles.draftNotice}>
-              코드 위치와 명세 링크는 실제 소스 분석 후 연결합니다.
-            </p>
+            <Link className={styles.flowLink} href="/ethereum/flows/block-proposal">
+              블록 제안 전체 흐름 보기 →
+            </Link>
           </div>
         </aside>
       </div>

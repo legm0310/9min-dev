@@ -1,0 +1,35 @@
+/* 이더리움 상세 분석 페이지를 기존 Atlas의 어두운 색상으로 구성한다. */
+.page { min-height: calc(100vh - 5rem); background: #222125; color: #f7f8fa; }
+.header { padding: 34px max(24px, calc((100vw - 1300px) / 2)); border-bottom: 1px solid #42444c; }
+.back { color: #17c5d8; font-size: 14px; }
+.kind { display: block; margin-top: 28px; color: #17c5d8; font-size: 13px; font-weight: 700; }
+.header h1 { margin: 8px 0; font-size: clamp(30px, 4vw, 46px); }
+.header p { max-width: 760px; color: #c7cad0; line-height: 1.75; }
+.baseline { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+.baseline span { padding: 6px 10px; border: 1px solid #4c5058; border-radius: 999px; color: #c7cad0; font-size: 12px; }
+.layout { display: grid; grid-template-columns: 220px minmax(0, 1fr) 230px; max-width: 1400px; margin: auto; min-height: 540px; }
+.toc, .related { padding: 30px 18px; background: #28292e; }
+.toc { border-right: 1px solid #42444c; }
+.related { border-left: 1px solid #42444c; }
+.toc h2, .related h2 { font-size: 15px; margin-bottom: 18px; }
+.toc button { width: 100%; display: flex; gap: 12px; align-items: baseline; text-align: left; padding: 12px 10px; border-left: 2px solid transparent; color: #adb1ba; font-size: 13px; }
+.toc button span { color: #79818b; font-size: 11px; }
+.toc button:hover, .toc .active { color: white; background: #30343a; border-color: #08b8d3; }
+.content { padding: 36px clamp(24px, 5vw, 70px); max-width: 900px; width: 100%; }
+.contentTop { display: flex; justify-content: space-between; gap: 12px; color: #17c5d8; font-size: 12px; }
+.content h2 { font-size: clamp(25px, 3vw, 34px); margin: 28px 0 18px; }
+.content p { color: #d4d6da; line-height: 1.95; white-space: pre-line; }
+.content h3 { margin-top: 48px; padding-top: 22px; border-top: 1px solid #42444c; font-size: 16px; }
+.sources { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; padding: 0; list-style: none; }
+.sources a { display: inline-block; padding: 9px 12px; background: #30343a; border: 1px solid #4c5058; border-radius: 6px; color: #80deeb; font-size: 13px; }
+.sources a:hover { border-color: #08b8d3; }
+.controls { display: flex; justify-content: space-between; gap: 12px; margin-top: 50px; }
+.controls button { padding: 10px 14px; border: 1px solid #4c5058; border-radius: 6px; font-size: 13px; }
+.controls button:hover:not(:disabled) { border-color: #08b8d3; }
+.controls button:disabled { opacity: .35; cursor: not-allowed; }
+.related a { display: flex; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid #3d4047; font-size: 13px; }
+.related a:hover { color: #80deeb; }
+.related a span { color: #969ba5; font-size: 11px; white-space: nowrap; }
+.related .mapLink { margin-top: 26px; color: #17c5d8; }
+@media (max-width: 950px) { .layout { grid-template-columns: 190px minmax(0, 1fr); } .related { grid-column: 1 / -1; border-left: 0; border-top: 1px solid #42444c; } }
+@media (max-width: 650px) { .layout { display: block; } .toc { display: flex; flex-wrap: wrap; gap: 4px; padding: 14px; border-right: 0; border-bottom: 1px solid #42444c; } .toc h2 { width: 100%; margin-bottom: 4px; } .toc button { width: auto; } .content { padding: 26px 18px; } .related { padding: 22px 18px; } }
