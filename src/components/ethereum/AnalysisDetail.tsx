@@ -55,6 +55,16 @@ export default function AnalysisDetail({ entry }: { entry: AnalysisEntry }) {
           </div>
           <h2>{current.title}</h2>
           <p>{current.body}</p>
+          {current.facts && (
+            <dl className={styles.facts}>
+              {current.facts.map((fact) => (
+                <div key={fact.label}>
+                  <dt>{fact.label}</dt>
+                  <dd>{fact.value}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
           <h3>근거 자료</h3>
           <ul className={styles.sources}>
             {current.sources.map((source) => (

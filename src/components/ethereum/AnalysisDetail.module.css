@@ -19,6 +19,11 @@
 .contentTop { display: flex; justify-content: space-between; gap: 12px; color: #17c5d8; font-size: 12px; }
 .content h2 { font-size: clamp(25px, 3vw, 34px); margin: 28px 0 18px; }
 .content p { color: #d4d6da; line-height: 1.95; white-space: pre-line; }
+.facts { display: grid; gap: 1px; margin-top: 28px; overflow: hidden; border: 1px solid #42444c; border-radius: 6px; background: #42444c; }
+.facts div { display: grid; grid-template-columns: 120px minmax(0, 1fr); background: #292c31; }
+.facts dt, .facts dd { padding: 12px 14px; margin: 0; font-size: 13px; line-height: 1.6; }
+.facts dt { color: #80deeb; border-right: 1px solid #42444c; }
+.facts dd { color: #d4d6da; }
 .content h3 { margin-top: 48px; padding-top: 22px; border-top: 1px solid #42444c; font-size: 16px; }
 .sources { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; padding: 0; list-style: none; }
 .sources a { display: inline-block; padding: 9px 12px; background: #30343a; border: 1px solid #4c5058; border-radius: 6px; color: #80deeb; font-size: 13px; }
@@ -33,3 +38,4 @@
 .related .mapLink { margin-top: 26px; color: #17c5d8; }
 @media (max-width: 950px) { .layout { grid-template-columns: 190px minmax(0, 1fr); } .related { grid-column: 1 / -1; border-left: 0; border-top: 1px solid #42444c; } }
 @media (max-width: 650px) { .layout { display: block; } .toc { display: flex; flex-wrap: wrap; gap: 4px; padding: 14px; border-right: 0; border-bottom: 1px solid #42444c; } .toc h2 { width: 100%; margin-bottom: 4px; } .toc button { width: auto; } .content { padding: 26px 18px; } .related { padding: 22px 18px; } }
+@media (max-width: 650px) { .facts div { grid-template-columns: 95px minmax(0, 1fr); } }
