@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Logo from './Logo';
 import MobileNavMenu from './MobileNavMenu';
 import Posts from './Posts';
+import MenuItem from './MenuItem';
 import About from './About';
 import Portfolio from './Portfolio';
 import Lock from './lock/Lock';
@@ -32,6 +33,7 @@ const Header = () => {
         <MobileNavMenu />
         <div className="hidden sm:flex items-center gap-2">
           <Posts />
+          <MenuItem label="Ethereum" href="/ethereum" />
           <About />
           <Portfolio />
           <Lock />

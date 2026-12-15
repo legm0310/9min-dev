@@ -82,6 +82,18 @@ const MobileNavMenu = () => {
               : '-translate-x-full opacity-0',
           )}
         >
+          <Link href="/ethereum" onClick={handleToggle}>
+            Ethereum
+          </Link>
+        </MoblieMenuItem>
+        <MoblieMenuItem
+          className={clsx(
+            'transition-transform duration-[300ms]',
+            isOpen
+              ? 'translate-x-0 opacity-100'
+              : '-translate-x-full opacity-0',
+          )}
+        >
           <Link href="/about" onClick={handleToggle}>
             About
           </Link>
