@@ -19,6 +19,28 @@ const allGroups = groups.map((group) => group.id);
 const anchorIds = new Set<GroupId>(allGroups);
 const nodeMap = new Map(nodes.map((node) => [node.id, node]));
 const analysisMap = new Map(entries.map((entry) => [entry.id, entry]));
+const flowIdsByNode: Record<string, string[]> = {
+  rules: ['fork-choice', 'block-import', 'transaction-execution'],
+  fork: ['fork-choice', 'attestation-finality'],
+  transition: ['block-import', 'transaction-execution'],
+  validator: ['block-proposal', 'attestation-finality'],
+  prysm: ['block-proposal', 'block-import', 'sync', 'attestation-finality'],
+  beacon: ['block-import', 'fork-choice', 'sync'],
+  proposal: ['block-proposal'],
+  attestation: ['attestation-finality', 'fork-choice'],
+  engine: ['block-proposal', 'block-import', 'fork-choice', 'sync'],
+  fcu: ['fork-choice', 'block-proposal', 'sync'],
+  getPayload: ['block-proposal'],
+  newPayload: ['block-import', 'sync'],
+  geth: ['transaction-execution', 'block-proposal', 'block-import', 'sync'],
+  txpool: ['transaction-execution'],
+  evm: ['transaction-execution', 'block-import'],
+  payload: ['block-proposal', 'block-import'],
+  storage: ['transaction-execution'],
+  state: ['transaction-execution'],
+  trie: ['transaction-execution'],
+  db: ['transaction-execution'],
+};
 const flowPath = 'M 220 395 C 270 420 325 440 400 410 S 515 385 585 390';
 
 export default function EthereumAtlas() {
@@ -52,6 +74,11 @@ export default function EthereumAtlas() {
 
   const selected = nodeMap.get(selectedId) ?? nodes[0];
   const selectedAnalysis = analysisMap.get(selected.id);
+  const relatedFlows = flows.filter((flow) => flowIdsByNode[selected.id]?.includes(flow.id));
+  const sources = selectedAnalysis?.sections
+    .flatMap((section) => section.sources)
+    .filter((source, index, all) => all.findIndex((item) => item.url === source.url) === index)
+    .slice(0, 4) ?? [];
   const selectedGroup = groups.find((group) => group.id === selected.group)!;
   const searchResults = useMemo(() => {
     const term = query.trim().toLowerCase();
@@ -412,18 +439,27 @@ export default function EthereumAtlas() {
               <>
                 <span className={styles.status}>{selectedAnalysis.status}</span>
                 <Link className={styles.analysisLink} href={analysisHref(selectedAnalysis)}>
-                  상세 분석 보기 →
+                  {selected.label} 분석 보기 →
                 </Link>
               </>
             )}
+            <div className={styles.relatedSection}>
+              <h4>관련 심층 흐름</h4>
+              {relatedFlows.map((flow) => (
+                <Link key={flow.id} href={analysisHref(flow)}>{flow.title} →</Link>
+              ))}
+            </div>
+            <div className={styles.relatedSection}>
+              <h4>근거 소스</h4>
+              {sources.map((source) => (
+                <a key={source.url} href={source.url} target="_blank" rel="noopener noreferrer">{source.label} ↗</a>
+              ))}
+            </div>
             <div className={styles.detailBox}>
-              <span>현재 흐름</span>
+              <span>블록 제안 재생 단계</span>
               <strong>{flowSteps[step].label}</strong>
               <p>{flowSteps[step].description}</p>
             </div>
-            <Link className={styles.flowLink} href="/ethereum/flows/block-proposal">
-              블록 제안 전체 흐름 보기 →
-            </Link>
           </div>
         </aside>
       </div>

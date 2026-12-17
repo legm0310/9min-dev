@@ -269,6 +269,29 @@
   line-height: 1.8;
 }
 
+.relatedSection {
+  display: grid;
+  gap: 8px;
+  margin-top: 22px;
+}
+
+.relatedSection h4 {
+  color: var(--atlas-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.relatedSection a {
+  width: fit-content;
+  color: var(--atlas-accent);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.relatedSection a:hover {
+  text-decoration: underline;
+}
+
 .detailBox {
   border: 1px solid var(--atlas-line);
   border-radius: 6px;
@@ -294,10 +317,8 @@
 }
 
 .status { display: inline-block; margin-top: 18px; color: var(--atlas-accent); font-size: 12px; }
-.analysisLink, .flowLink { display: block; width: fit-content; color: var(--atlas-accent); font-size: 13px; font-weight: 700; }
-.analysisLink { margin-top: 9px; }
-.flowLink { margin-top: 12px; }
-.analysisLink:hover, .flowLink:hover { text-decoration: underline; }
+.analysisLink { display: block; width: fit-content; margin-top: 9px; color: var(--atlas-accent); font-size: 13px; font-weight: 700; }
+.analysisLink:hover { text-decoration: underline; }
 
 .timeline {
   min-height: 92px;
