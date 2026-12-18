@@ -1,17 +1,40 @@
-/* 이더리움 관계망 초안의 어두운 작업 화면을 구성한다. */
+/* 이더리움 관계망의 테마별 작업 화면을 구성한다. */
 .atlas {
-  --atlas-bg: #222125;
-  --atlas-panel: #28292e;
-  --atlas-line: #42444c;
-  --atlas-text: #f7f8fa;
-  --atlas-muted: #adb1ba;
-  --atlas-accent: #08b8d3;
+  --atlas-bg: #f6f7f9;
+  --atlas-panel: #fff;
+  --atlas-line: #d7dfe6;
+  --atlas-text: #20262f;
+  --atlas-muted: #5e6875;
+  --atlas-accent: #008fa8;
+  --atlas-input: #f3f6f8;
+  --atlas-map-center: #f8fbfd;
+  --atlas-map-edge: #e7edf2;
+  --atlas-label: rgba(255, 255, 255, .9);
+  --atlas-label-selected: rgba(215, 244, 248, .98);
+  --atlas-label-hover: #e8f5f7;
+  --atlas-tool: #fff;
   height: calc(100vh - 5rem);
   min-height: 760px;
   background: var(--atlas-bg);
   color: var(--atlas-text);
   display: flex;
   flex-direction: column;
+}
+
+:global(.dark) .atlas {
+  --atlas-bg: #222125;
+  --atlas-panel: #28292e;
+  --atlas-line: #42444c;
+  --atlas-text: #f7f8fa;
+  --atlas-muted: #adb1ba;
+  --atlas-accent: #08b8d3;
+  --atlas-input: #32343b;
+  --atlas-map-center: #1b2128;
+  --atlas-map-edge: #222125;
+  --atlas-label: rgba(19, 26, 33, .82);
+  --atlas-label-selected: rgba(12, 44, 53, .98);
+  --atlas-label-hover: #2d4851;
+  --atlas-tool: #2b2d33;
 }
 
 .titleBar {
@@ -63,7 +86,7 @@
 
 .filters,
 .inspector {
-  background: linear-gradient(135deg, #292a30, #232429);
+  background: var(--atlas-panel);
   padding: 22px 18px;
   min-width: 0;
   overflow-y: auto;
@@ -89,7 +112,7 @@
   width: 100%;
   border: 1px solid var(--atlas-line);
   border-radius: 6px;
-  background: #32343b;
+  background: var(--atlas-input);
   padding: 9px 11px;
   margin: 18px 0 9px;
   color: var(--atlas-text);
@@ -109,7 +132,7 @@
   display: grid;
   gap: 2px;
   padding: 4px;
-  background: #32343b;
+  background: var(--atlas-input);
   border-radius: 6px;
 }
 
@@ -171,9 +194,8 @@
   overflow: hidden;
   background: radial-gradient(
     circle at center,
-    #1b2128 0%,
-    #1d1e23 60%,
-    #222125 100%
+    var(--atlas-map-center) 0%,
+    var(--atlas-map-edge) 100%
   );
 }
 
@@ -202,8 +224,8 @@
   padding: 3px 6px;
   border: 1px solid;
   border-radius: 999px;
-  background: rgba(19, 26, 33, .82);
-  color: #f7f8fa;
+  background: var(--atlas-label);
+  color: var(--atlas-text);
   font-size: 9px;
   white-space: nowrap;
   transform: translate(-50%, -50%);
@@ -211,10 +233,10 @@
   transition: border-color 180ms ease, background-color 180ms ease;
 }
 
-.sceneModule { border-radius: 5px; background: rgba(28, 39, 46, .92); }
-.sceneSelected { background: rgba(12, 44, 53, .98); outline: 1px solid #fff; }
-.sceneLabel:hover, .sceneLabel:focus-visible { background: #2d4851; outline: 1px solid #fff; }
-.sceneError { position: absolute; top: 50%; width: 100%; text-align: center; color: #f7f8fa; }
+.sceneModule { border-radius: 5px; }
+.sceneSelected { background: var(--atlas-label-selected); outline: 1px solid var(--atlas-text); }
+.sceneLabel:hover, .sceneLabel:focus-visible { background: var(--atlas-label-hover); outline: 1px solid var(--atlas-text); }
+.sceneError { position: absolute; top: 50%; width: 100%; text-align: center; color: var(--atlas-text); }
 
 .mapTools {
   position: absolute;
@@ -230,7 +252,8 @@
   height: 32px;
   border: 1px solid var(--atlas-line);
   border-radius: 5px;
-  background: #2b2d33;
+  background: var(--atlas-tool);
+  color: var(--atlas-text);
   font-size: 20px;
   line-height: 1;
 }
@@ -359,7 +382,7 @@
   height: 42px;
   font-size: 18px;
   flex: none;
-  color: #fff;
+  color: var(--atlas-bg);
 }
 
 .steps {
@@ -393,7 +416,7 @@
   width: 17px;
   height: 17px;
   border-radius: 50%;
-  background: #777b84;
+  background: var(--atlas-muted);
   border: 2px solid var(--atlas-bg);
 }
 

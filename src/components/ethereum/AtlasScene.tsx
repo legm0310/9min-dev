@@ -64,14 +64,10 @@ export default function AtlasScene(props: AtlasSceneProps) {
     light.position.set(-220, 320, 520);
     scene.add(light, new THREE.AmbientLight(0x93b6cc, 1.2));
 
-    const shell = new THREE.Mesh(
-      new THREE.SphereGeometry(365, 36, 24),
-      new THREE.MeshPhongMaterial({ color: 0x10202b, transparent: true, opacity: 0.18, side: THREE.BackSide, depthWrite: false }),
-    );
-    const wire = new THREE.Mesh(
-      new THREE.SphereGeometry(365, 16, 10),
-      new THREE.MeshBasicMaterial({ color: 0x527d8b, wireframe: true, transparent: true, opacity: 0.085, depthWrite: false }),
-    );
+    const shellMaterial = new THREE.MeshPhongMaterial({ color: 0x10202b, transparent: true, opacity: 0.18, side: THREE.BackSide, depthWrite: false });
+    const wireMaterial = new THREE.MeshBasicMaterial({ color: 0x527d8b, wireframe: true, transparent: true, opacity: 0.085, depthWrite: false });
+    const shell = new THREE.Mesh(new THREE.SphereGeometry(365, 36, 24), shellMaterial);
+    const wire = new THREE.Mesh(new THREE.SphereGeometry(365, 16, 10), wireMaterial);
     scene.add(shell, wire);
 
     const rings = [0, 1].map((index) => {
@@ -148,6 +144,7 @@ export default function AtlasScene(props: AtlasSceneProps) {
     let width = 1;
     let height = 1;
     let hoveredId: string | undefined;
+    let lastDark: boolean | undefined;
 
     const resize = () => {
       width = element.clientWidth;
@@ -221,6 +218,31 @@ export default function AtlasScene(props: AtlasSceneProps) {
     const draw = () => {
       frame = requestAnimationFrame(draw);
       const state = current.current;
+      const dark = document.documentElement.classList.contains('dark');
+      if (dark !== lastDark) {
+        shellMaterial.color.set(dark ? 0x10202b : 0xdce8ee);
+        shellMaterial.opacity = dark ? 0.18 : 0.08;
+        wireMaterial.color.set(dark ? 0x527d8b : 0x79929e);
+        wireMaterial.opacity = dark ? 0.05 : 0.045;
+        rings.forEach((ring) => {
+          (ring.material as THREE.MeshBasicMaterial).opacity = dark ? 0.27 : 0.14;
+        });
+        materials.forEach((material, group) => {
+          material.color.set(groupColor.get(group)!);
+          material.emissive.set(groupColor.get(group)!);
+          material.emissiveIntensity = dark ? 0.3 : 0.06;
+          if (!dark) material.color.multiplyScalar(0.58);
+        });
+        edges.forEach(({ from, line }) => {
+          const material = line.material as THREE.LineBasicMaterial;
+          material.color.set(groupColor.get(nodeById.get(from)!.group)!);
+          if (!dark) material.color.multiplyScalar(0.35);
+        });
+        flowEdges.forEach(({ line }) => {
+          (line.material as THREE.LineBasicMaterial).color.set(dark ? 0x21dbed : 0x007d95);
+        });
+        lastDark = dark;
+      }
       if (state.viewReset !== lastReset) {
         yaw = -0.23;
         pitch = 0.14;
@@ -264,7 +286,7 @@ export default function AtlasScene(props: AtlasSceneProps) {
         positions.setXYZ(0, a.position.x, a.position.y, a.position.z);
         positions.setXYZ(1, b.position.x, b.position.y, b.position.z);
         positions.needsUpdate = true;
-        (line.material as THREE.LineBasicMaterial).opacity = active ? 0.85 : 0.16;
+        (line.material as THREE.LineBasicMaterial).opacity = active ? 0.95 : dark ? 0.48 : 0.72;
         if (particle.visible) particle.position.lerpVectors(a.position, b.position, (elapsed * 0.48 + index * 0.17) % 1);
       }
       for (const { from, to, line, index } of flowEdges) {
