@@ -7,7 +7,7 @@
   --atlas-muted: #adb1ba;
   --atlas-accent: #08b8d3;
   height: calc(100vh - 5rem);
-  min-height: 650px;
+  min-height: 760px;
   background: var(--atlas-bg);
   color: var(--atlas-text);
   display: flex;
@@ -193,6 +193,31 @@
 .node {
   cursor: pointer;
   outline: none;
+  transition: opacity 220ms ease, filter 220ms ease;
+}
+
+.node:hover,
+.node:focus-visible {
+  filter: drop-shadow(0 3px 9px rgba(20, 210, 230, .4));
+}
+
+.nodeFace {
+  filter: drop-shadow(0 4px 5px rgba(0, 0, 0, .55));
+}
+
+.clusterRing {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: orbit 70s linear infinite;
+}
+
+@keyframes orbit {
+  to { transform: rotate(360deg); }
+}
+
+.edgeParticle {
+  pointer-events: none;
+  filter: drop-shadow(0 0 5px currentColor);
 }
 
 .node:hover rect,
@@ -298,6 +323,14 @@
   line-height: 1.8;
 }
 
+.sourcePath {
+  display: block;
+  margin-top: 10px;
+  color: var(--atlas-muted);
+  overflow-wrap: anywhere;
+  font-size: 11px;
+}
+
 .neighbors { margin-top: 18px; }
 .neighbors h4 { color: var(--atlas-muted); font-size: 12px; margin-bottom: 9px; }
 .neighbors > div { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -357,7 +390,8 @@
 .analysisLink:hover { text-decoration: underline; }
 
 @media (prefers-reduced-motion: reduce) {
-  .selectionPulse, .flowMarker, .flowPath { animation: none; }
+  .selectionPulse, .flowMarker, .flowPath, .clusterRing { animation: none; }
+  .edgeParticle { display: none; }
 }
 
 .timeline {

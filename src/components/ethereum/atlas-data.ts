@@ -9,6 +9,8 @@ export interface AtlasNode {
   x: number;
   y: number;
   description: string;
+  analysisId?: string;
+  source?: { client: 'geth' | 'prysm' | 'consensus' | 'execution'; path: string };
 }
 
 export const groups: {
@@ -215,6 +217,45 @@ export const nodes: AtlasNode[] = [
     y: 684,
     description: '체인과 상태 데이터를 영속화하는 영역입니다.',
   },
+  { id: 'rule-fulu', label: 'Fulu 명세', group: 'rules', x: 430, y: 110,
+    description: 'Fulu 비콘 블록과 상태 전이 규칙을 정의합니다.', analysisId: 'block-import',
+    source: { client: 'consensus', path: 'specs/fulu/beacon-chain.md' } },
+  { id: 'rule-osaka', label: 'Osaka 규칙', group: 'rules', x: 545, y: 245,
+    description: 'Osaka 실행 상태 전이의 기준 구현입니다.', analysisId: 'transaction-execution',
+    source: { client: 'execution', path: 'src/ethereum/forks/osaka/fork.py' } },
+  { id: 'prysm-receive', label: 'ReceiveBlock', group: 'prysm', x: 130, y: 360,
+    description: '비콘 블록 수신과 합의·실행 검증을 조정합니다.', analysisId: 'block-import',
+    source: { client: 'prysm', path: 'beacon-chain/blockchain/receive_block.go' } },
+  { id: 'prysm-forkchoice', label: 'forkchoice store', group: 'prysm', x: 140, y: 420,
+    description: '투표 가중치로 비콘 체인의 헤드를 계산합니다.', analysisId: 'fork-choice',
+    source: { client: 'prysm', path: 'beacon-chain/forkchoice/doubly-linked-tree/forkchoice.go' } },
+  { id: 'prysm-sync', label: 'initial-sync', group: 'prysm', x: 260, y: 510,
+    description: '초기 비콘 블록 동기화의 진입점입니다.', analysisId: 'sync',
+    source: { client: 'prysm', path: 'beacon-chain/sync/initial-sync/service.go' } },
+  { id: 'engine-caller', label: 'engine JSON-RPC', group: 'engine', x: 440, y: 300,
+    description: 'Prysm이 포크에 맞는 Engine API 메서드를 호출합니다.', analysisId: 'block-proposal',
+    source: { client: 'prysm', path: 'beacon-chain/execution/engine_jsonrpc.go' } },
+  { id: 'engine-server', label: 'catalyst API', group: 'engine', x: 445, y: 520,
+    description: 'Geth가 Engine API 요청을 받아 실행 체인에 반영합니다.', analysisId: 'block-import',
+    source: { client: 'geth', path: 'eth/catalyst/api.go' } },
+  { id: 'geth-worker', label: 'miner/worker', group: 'geth', x: 660, y: 500,
+    description: '트랜잭션을 선택해 실행 페이로드 후보를 만듭니다.', analysisId: 'block-proposal',
+    source: { client: 'geth', path: 'miner/worker.go' } },
+  { id: 'geth-downloader', label: 'downloader', group: 'geth', x: 675, y: 420,
+    description: '실행 체인의 헤더·본문·상태를 동기화합니다.', analysisId: 'sync',
+    source: { client: 'geth', path: 'eth/downloader/downloader.go' } },
+  { id: 'geth-processor', label: 'StateProcessor', group: 'geth', x: 620, y: 270,
+    description: '블록의 트랜잭션을 실행하고 영수증을 생성합니다.', analysisId: 'transaction-execution',
+    source: { client: 'geth', path: 'core/state_processor.go' } },
+  { id: 'storage-statedb', label: 'StateDB', group: 'storage', x: 290, y: 635,
+    description: '계정·저장소의 실행 중 변경을 추적합니다.', analysisId: 'transaction-execution',
+    source: { client: 'geth', path: 'core/state/statedb.go' } },
+  { id: 'storage-rawdb', label: 'rawdb', group: 'storage', x: 345, y: 720,
+    description: '실행 체인의 블록과 정규 해시를 저장합니다.', analysisId: 'block-import',
+    source: { client: 'geth', path: 'core/rawdb/accessors_chain.go' } },
+  { id: 'storage-triedb', label: 'triedb', group: 'storage', x: 500, y: 665,
+    description: 'Trie 노드 저장과 상태 루트 접근을 담당합니다.', analysisId: 'transaction-execution',
+    source: { client: 'geth', path: 'triedb/database.go' } },
 ];
 
 export const links: [string, string][] = [
@@ -248,6 +289,19 @@ export const links: [string, string][] = [
   ['evm', 'state'],
   ['state', 'trie'],
   ['trie', 'db'],
+  ['transition', 'rule-fulu'],
+  ['rule-osaka', 'transition'],
+  ['beacon', 'prysm-receive'],
+  ['fork', 'prysm-forkchoice'],
+  ['prysm', 'prysm-sync'],
+  ['fcu', 'engine-caller'],
+  ['newPayload', 'engine-server'],
+  ['payload', 'geth-worker'],
+  ['geth', 'geth-downloader'],
+  ['evm', 'geth-processor'],
+  ['state', 'storage-statedb'],
+  ['db', 'storage-rawdb'],
+  ['trie', 'storage-triedb'],
 ];
 
 export const flowSteps = [
@@ -282,38 +336,3 @@ export const flowSteps = [
     description: '검증자가 블록에 서명하고 Prysm이 제안을 제출합니다.',
   },
 ];
-
-const random = (seed: number) => {
-  let value = Math.imul(seed + 1, 2654435761);
-  value ^= value >>> 16;
-  value = Math.imul(value, 2246822507);
-  value ^= value >>> 13;
-  return (value >>> 0) / 4294967296;
-};
-
-export const satellites = groups
-  .flatMap((group, groupIndex) =>
-    Array.from({ length: group.id === 'engine' ? 27 : 41 }, (_, index) => {
-      const angle = random(groupIndex * 200 + index + 1) * Math.PI * 2;
-      const distance =
-        Math.sqrt(random(groupIndex * 300 + index + 57)) * group.radius;
-      return {
-        id: `${group.id}-${index}`,
-        group: group.id,
-        x: Math.round((group.x + Math.cos(angle) * distance) * 100) / 100,
-        y: Math.round((group.y + Math.sin(angle) * distance) * 100) / 100,
-        radius:
-          index % 9 === 0 ? 3.1 : 1.8 + random(index + groupIndex * 33) * 1.3,
-      };
-    }),
-  )
-  .filter((node) => Math.hypot(node.x - 400, node.y - 400) < 340);
-
-export const rim = Array.from({ length: 125 }, (_, index) => {
-  const angle = (index / 125) * Math.PI * 2;
-  const radius = 341 + (random(index + 98) - 0.5) * 10;
-  return {
-    x: Math.round((400 + Math.cos(angle) * radius) * 100) / 100,
-    y: Math.round((400 + Math.sin(angle) * radius) * 100) / 100,
-  };
-});

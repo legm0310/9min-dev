@@ -43,6 +43,11 @@ const c = (label: string, path: string) => source(label, 'ethereum/consensus-spe
 const e = (label: string, path: string) => source(label, 'ethereum/execution-specs', revisions.execution, path);
 const a = (label: string, path: string) => source(label, 'ethereum/execution-apis', revisions.engine, path);
 
+export const atlasSource = (client: 'geth' | 'prysm' | 'consensus' | 'execution', path: string): SourceRef => {
+  const refs = { geth: g, prysm: p, consensus: c, execution: e };
+  return refs[client](path, path);
+};
+
 const section = (title: string, body: string, ...sources: SourceRef[]): AnalysisSection => ({ title, body, sources });
 const trace = (title: string, body: string, facts: { label: string; value: string }[], ...sources: SourceRef[]): AnalysisSection => ({ title, body, facts, sources });
 const at = (ref: SourceRef, line: number): SourceRef => ({ ...ref, url: `${ref.url}#L${line}` });
