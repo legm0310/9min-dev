@@ -201,18 +201,39 @@
   stroke-width: 2;
 }
 
+.activeLink {
+  filter: drop-shadow(0 0 4px currentColor);
+  transition: stroke-opacity 180ms ease, stroke-width 180ms ease;
+}
+
+.selectionPulse,
+.flowMarker {
+  pointer-events: none;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: nodePulse 2s ease-in-out infinite;
+}
+
+.selectionPulse { stroke-width: 2; }
+.flowMarker { fill: none; stroke: #21dbed; stroke-width: 2; }
+
+@keyframes nodePulse {
+  50% { opacity: .35; transform: scale(1.35); }
+}
+
 .flowPath {
   fill: none;
   stroke: #21dbed;
-  stroke-width: 4;
+  stroke-width: 2.5;
+  stroke-dasharray: 7 9;
   stroke-linecap: round;
   filter: drop-shadow(0 0 5px #00cde4);
-  animation: flow 2s linear infinite;
+  animation: flow 1.3s linear infinite;
 }
 
 @keyframes flow {
   to {
-    stroke-dashoffset: -30;
+    stroke-dashoffset: -32;
   }
 }
 
@@ -248,6 +269,14 @@
   font-size: 11px;
 }
 
+.mapStats {
+  position: absolute;
+  top: 17px;
+  right: 16px;
+  color: var(--atlas-muted);
+  font-size: 11px;
+}
+
 .inspectorBody {
   padding-top: 19px;
 }
@@ -268,6 +297,13 @@
   font-size: 14px;
   line-height: 1.8;
 }
+
+.neighbors { margin-top: 18px; }
+.neighbors h4 { color: var(--atlas-muted); font-size: 12px; margin-bottom: 9px; }
+.neighbors > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.neighbors button { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--atlas-line); border-radius: 999px; padding: 5px 9px; color: var(--atlas-text); font-size: 11px; }
+.neighbors button:hover, .neighbors button:focus-visible { border-color: var(--atlas-accent); }
+.neighbors button span { width: 6px; height: 6px; border-radius: 50%; }
 
 .relatedSection {
   display: grid;
@@ -319,6 +355,10 @@
 .status { display: inline-block; margin-top: 18px; color: var(--atlas-accent); font-size: 12px; }
 .analysisLink { display: block; width: fit-content; margin-top: 9px; color: var(--atlas-accent); font-size: 13px; font-weight: 700; }
 .analysisLink:hover { text-decoration: underline; }
+
+@media (prefers-reduced-motion: reduce) {
+  .selectionPulse, .flowMarker, .flowPath { animation: none; }
+}
 
 .timeline {
   min-height: 92px;

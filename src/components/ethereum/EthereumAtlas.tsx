@@ -41,7 +41,6 @@ const flowIdsByNode: Record<string, string[]> = {
   trie: ['transaction-execution'],
   db: ['transaction-execution'],
 };
-const flowPath = 'M 220 395 C 270 420 325 440 400 410 S 515 385 585 390';
 
 export default function EthereumAtlas() {
   const [mode, setMode] = useState<'rules' | 'implementation'>('rules');
@@ -74,12 +73,18 @@ export default function EthereumAtlas() {
 
   const selected = nodeMap.get(selectedId) ?? nodes[0];
   const selectedAnalysis = analysisMap.get(selected.id);
+  const connectedIds = new Set([
+    selected.id,
+    ...links.flatMap(([from, to]) => from === selected.id ? [to] : to === selected.id ? [from] : []),
+  ]);
+  const connectedNodes = nodes.filter((node) => node.id !== selected.id && connectedIds.has(node.id));
   const relatedFlows = flows.filter((flow) => flowIdsByNode[selected.id]?.includes(flow.id));
   const sources = selectedAnalysis?.sections
     .flatMap((section) => section.sources)
     .filter((source, index, all) => all.findIndex((item) => item.url === source.url) === index)
     .slice(0, 4) ?? [];
   const selectedGroup = groups.find((group) => group.id === selected.group)!;
+  const activeFlowNode = nodeMap.get(flowSteps[step].nodeId)!;
   const searchResults = useMemo(() => {
     const term = query.trim().toLowerCase();
     return term
@@ -98,11 +103,22 @@ export default function EthereumAtlas() {
         ? 0.5
         : 1;
   const toggleGroup = (group: GroupId) => {
-    setEnabledGroups((current) =>
-      current.includes(group)
-        ? current.filter((item) => item !== group)
-        : [...current, group],
-    );
+    const next = enabledGroups.includes(group)
+      ? enabledGroups.filter((item) => item !== group)
+      : [...enabledGroups, group];
+    setEnabledGroups(next);
+    if (!next.includes(selected.group) && next.length > 0) setSelectedId(next[0]);
+  };
+  const selectNode = (id: string, focus = false) => {
+    const node = nodeMap.get(id);
+    if (!node) return;
+    setPlaying(false);
+    setSelectedId(id);
+    if (focus) {
+      setEnabledGroups((current) => current.includes(node.group) ? current : [...current, node.group]);
+      setCenter({ x: node.x, y: node.y });
+      setZoom(1.5);
+    }
   };
   const chooseStep = (index: number) => {
     setPlaying(false);
@@ -124,8 +140,12 @@ export default function EthereumAtlas() {
           <button
             className={mode === 'rules' ? styles.activeTab : ''}
             onClick={() => {
+              setPlaying(false);
               setMode('rules');
+              setEnabledGroups((current) => current.includes('rules') ? current : [...current, 'rules']);
               setSelectedId('rules');
+              setCenter({ x: 400, y: 400 });
+              setZoom(1);
             }}
             aria-pressed={mode === 'rules'}
           >
@@ -134,8 +154,12 @@ export default function EthereumAtlas() {
           <button
             className={mode === 'implementation' ? styles.activeTab : ''}
             onClick={() => {
+              setPlaying(false);
               setMode('implementation');
+              setEnabledGroups((current) => current.includes('prysm') ? current : [...current, 'prysm']);
               setSelectedId('prysm');
+              setCenter({ x: 400, y: 400 });
+              setZoom(1);
             }}
             aria-pressed={mode === 'implementation'}
           >
@@ -159,9 +183,7 @@ export default function EthereumAtlas() {
                 <button
                   key={node.id}
                   onClick={() => {
-                    setSelectedId(node.id);
-                    setCenter({ x: node.x, y: node.y });
-                    setZoom(1.5);
+                    selectNode(node.id, true);
                     setQuery('');
                   }}
                 >
@@ -284,14 +306,24 @@ export default function EthereumAtlas() {
             {groups
               .filter((group) => isVisible(group.id))
               .map((group) => (
-                <circle
-                  key={group.id}
-                  cx={group.x}
-                  cy={group.y}
-                  r={group.radius * 1.35}
-                  fill={`url(#halo-${group.id})`}
-                  opacity={groupOpacity(group.id)}
-                />
+                <g key={group.id}>
+                  <circle
+                    cx={group.x}
+                    cy={group.y}
+                    r={group.radius * 1.35}
+                    fill={`url(#halo-${group.id})`}
+                    opacity={groupOpacity(group.id)}
+                  />
+                  <circle
+                    cx={group.x}
+                    cy={group.y}
+                    r={group.radius + 20}
+                    fill="none"
+                    stroke={group.color}
+                    strokeDasharray="3 10"
+                    strokeOpacity={group.id === selected.group ? 0.38 : 0.12}
+                  />
+                </g>
               ))}
             {rim.map((point, index) => (
               <circle
@@ -325,6 +357,7 @@ export default function EthereumAtlas() {
               links.map(([fromId, toId]) => {
                 const from = nodeMap.get(fromId)!;
                 const to = nodeMap.get(toId)!;
+                const active = fromId === selected.id || toId === selected.id;
                 return isVisible(from.group) && isVisible(to.group) ? (
                   <line
                     key={`${fromId}-${toId}`}
@@ -332,9 +365,10 @@ export default function EthereumAtlas() {
                     y1={from.y}
                     x2={to.x}
                     y2={to.y}
-                    stroke="#a6b8c0"
-                    strokeOpacity="0.28"
-                    strokeWidth="1.3"
+                    stroke={active ? selectedGroup.color : '#a6b8c0'}
+                    strokeOpacity={active ? 0.9 : 0.18}
+                    strokeWidth={active ? 2.4 : 1.1}
+                    className={active ? styles.activeLink : undefined}
                   />
                 ) : null;
               })}
@@ -347,20 +381,32 @@ export default function EthereumAtlas() {
                   cy={point.y}
                   r={point.radius}
                   fill={groups.find((group) => group.id === point.group)!.color}
-                  opacity={0.78 * groupOpacity(point.group)}
+                  opacity={(point.group === selected.group ? 0.7 : 0.4) * groupOpacity(point.group)}
                 />
               ))}
             {showFlow &&
-              isVisible('prysm') &&
-              isVisible('engine') &&
-              isVisible('geth') &&
-              step >= 2 && (
-                <path
-                  d={flowPath}
-                  className={styles.flowPath}
-                  style={{ strokeDasharray: step === 2 ? '260 800' : '800 0' }}
-                />
-              )}
+              flowSteps.slice(1, step + 1).map((item, index) => {
+                const from = nodeMap.get(flowSteps[index].nodeId)!;
+                const to = nodeMap.get(item.nodeId)!;
+                return isVisible(from.group) && isVisible(to.group) ? (
+                  <line
+                    key={`${from.id}-${to.id}`}
+                    x1={from.x}
+                    y1={from.y}
+                    x2={to.x}
+                    y2={to.y}
+                    className={styles.flowPath}
+                  />
+                ) : null;
+              })}
+            {showFlow && isVisible(activeFlowNode.group) && (
+              <circle
+                cx={activeFlowNode.x}
+                cy={activeFlowNode.y}
+                r="13"
+                className={styles.flowMarker}
+              />
+            )}
             {nodes
               .filter((node) => isVisible(node.group))
               .map((node) => {
@@ -375,18 +421,28 @@ export default function EthereumAtlas() {
                   <g
                     key={node.id}
                     className={styles.node}
-                    opacity={groupOpacity(node.group)}
+                    opacity={selectedNode ? 1 : groupOpacity(node.group) * (connectedIds.has(node.id) ? 1 : 0.55)}
                     role="button"
                     tabIndex={0}
                     aria-label={`${node.label} 선택`}
-                    onClick={() => setSelectedId(node.id)}
+                    onClick={() => selectNode(node.id)}
                     onKeyDown={(event) => {
                       if (event.key === 'Enter' || event.key === ' ') {
                         event.preventDefault();
-                        setSelectedId(node.id);
+                        selectNode(node.id);
                       }
                     }}
                   >
+                    {selectedNode && (
+                      <circle
+                        cx={node.x}
+                        cy={node.y}
+                        r={anchor ? 15 : 13}
+                        fill="none"
+                        stroke={group.color}
+                        className={styles.selectionPulse}
+                      />
+                    )}
                     <circle
                       cx={node.x}
                       cy={node.y}
@@ -419,8 +475,9 @@ export default function EthereumAtlas() {
                 );
               })}
           </svg>
+          <span className={styles.mapStats}>{nodes.length}개 주제 · {links.length}개 연결 · {Math.round(zoom * 100)}%</span>
           <span className={styles.mapCaption}>
-            확대하면 군집 안의 주제와 연결을 살펴볼 수 있습니다.
+            노드를 선택하면 직접 연결된 관계가 강조됩니다. 지도를 끌어서 이동할 수 있습니다.
           </span>
         </section>
 
@@ -435,6 +492,17 @@ export default function EthereumAtlas() {
             </span>
             <h3>{selected.label}</h3>
             <p>{selectedAnalysis?.summary ?? selected.description}</p>
+            <div className={styles.neighbors}>
+              <h4>직접 연결된 노드</h4>
+              <div>
+                {connectedNodes.filter((node) => isVisible(node.group)).map((node) => (
+                  <button key={node.id} type="button" onClick={() => selectNode(node.id, true)}>
+                    <span style={{ backgroundColor: groups.find((group) => group.id === node.group)!.color }} />
+                    {node.label}
+                  </button>
+                ))}
+              </div>
+            </div>
             {selectedAnalysis && (
               <>
                 <span className={styles.status}>{selectedAnalysis.status}</span>
