@@ -95,7 +95,7 @@ export default function AtlasScene(props: AtlasSceneProps) {
       scene.add(mesh);
     });
 
-    const sphereGeometries = [6, 8, 12].map((radius) => new THREE.SphereGeometry(radius, 16, 12));
+    const sphereGeometries = [3, 4, 6].map((radius) => new THREE.SphereGeometry(radius, 12, 8));
     const materials = new Map(groups.map((group) => [group.id, new THREE.MeshPhongMaterial({
       color: group.color,
       emissive: group.color,
@@ -114,13 +114,14 @@ export default function AtlasScene(props: AtlasSceneProps) {
       return { node, mesh, index, base: worldPoint(node.x, node.y, groupDepth[node.group] + (index % 5 - 2) * 12) };
     });
     const meshById = new Map(nodeMeshes.map(({ node, mesh }) => [node.id, mesh]));
+    const pickableMeshes = nodeMeshes.map(({ mesh }) => mesh);
 
     const edges = links.map(([from, to], index) => {
       const geometry = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
       const material = new THREE.LineBasicMaterial({ color: groupColor.get(nodeById.get(from)!.group), transparent: true, opacity: 0.22, depthWrite: false });
       const line = new THREE.Line(geometry, material);
       const particle = new THREE.Mesh(
-        new THREE.SphereGeometry(2.7, 8, 6),
+        new THREE.SphereGeometry(1.6, 8, 6),
         new THREE.MeshBasicMaterial({ color: groupColor.get(nodeById.get(from)!.group) }),
       );
       scene.add(line, particle);
@@ -135,8 +136,7 @@ export default function AtlasScene(props: AtlasSceneProps) {
       return { from: flowSteps[index].nodeId, to: item.nodeId, line, index };
     });
 
-    const raycaster = new THREE.Raycaster();
-    const pointer = new THREE.Vector2();
+    const projectedPoint = new THREE.Vector3();
     const clock = new THREE.Clock();
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const drag = { x: 0, y: 0, active: false, moved: false };
@@ -147,6 +147,7 @@ export default function AtlasScene(props: AtlasSceneProps) {
     let frame = 0;
     let width = 1;
     let height = 1;
+    let hoveredId: string | undefined;
 
     const resize = () => {
       width = element.clientWidth;
@@ -159,6 +160,25 @@ export default function AtlasScene(props: AtlasSceneProps) {
     observer.observe(element);
     resize();
 
+    const pickNode = (event: PointerEvent) => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      let nearest: string | undefined;
+      let distance = 14 * 14;
+      for (const mesh of pickableMeshes) {
+        if (!mesh.visible) continue;
+        projectedPoint.copy(mesh.position).project(camera);
+        if (projectedPoint.z < -1 || projectedPoint.z > 1) continue;
+        const dx = (projectedPoint.x + 1) * rect.width / 2 - (event.clientX - rect.left);
+        const dy = (1 - projectedPoint.y) * rect.height / 2 - (event.clientY - rect.top);
+        const next = dx * dx + dy * dy;
+        if (next < distance) {
+          distance = next;
+          nearest = mesh.userData.id as string;
+        }
+      }
+      return nearest;
+    };
+
     const onPointerDown = (event: PointerEvent) => {
       drag.x = event.clientX;
       drag.y = event.clientY;
@@ -167,7 +187,11 @@ export default function AtlasScene(props: AtlasSceneProps) {
       renderer.domElement.setPointerCapture(event.pointerId);
     };
     const onPointerMove = (event: PointerEvent) => {
-      if (!drag.active) return;
+      if (!drag.active) {
+        hoveredId = pickNode(event);
+        renderer.domElement.style.cursor = hoveredId ? 'pointer' : 'grab';
+        return;
+      }
       const dx = event.clientX - drag.x;
       const dy = event.clientY - drag.y;
       if (Math.abs(dx) + Math.abs(dy) > 2) drag.moved = true;
@@ -179,21 +203,19 @@ export default function AtlasScene(props: AtlasSceneProps) {
     const onPointerUp = (event: PointerEvent) => {
       drag.active = false;
       if (drag.moved) return;
-      const rect = renderer.domElement.getBoundingClientRect();
-      pointer.set((event.clientX - rect.left) / rect.width * 2 - 1, -(event.clientY - rect.top) / rect.height * 2 + 1);
-      raycaster.setFromCamera(pointer, camera);
-      const hits = raycaster.intersectObjects(nodeMeshes.map(({ mesh }) => mesh).filter((mesh) => mesh.visible));
-      const id = hits[0]?.object.userData.id as string | undefined;
+      const id = pickNode(event);
       if (id) current.current.onSelect(id);
     };
     const onWheel = (event: WheelEvent) => {
       event.preventDefault();
       current.current.onZoom(event.deltaY > 0 ? -0.15 : 0.15);
     };
+    const onPointerLeave = () => { hoveredId = undefined; };
     renderer.domElement.addEventListener('pointerdown', onPointerDown);
     renderer.domElement.addEventListener('pointermove', onPointerMove);
     renderer.domElement.addEventListener('pointerup', onPointerUp);
     renderer.domElement.addEventListener('pointercancel', onPointerUp);
+    renderer.domElement.addEventListener('pointerleave', onPointerLeave);
     renderer.domElement.addEventListener('wheel', onWheel, { passive: false });
 
     const draw = () => {
@@ -222,14 +244,14 @@ export default function AtlasScene(props: AtlasSceneProps) {
       for (const { node, mesh, index, base } of nodeMeshes) {
         const anchor = node.id === node.group;
         const phase = index * 2.13;
-        const radius = anchor ? 3 : node.source ? 14 : 9;
+        const radius = anchor ? 2 : node.source ? 8 : 5;
         mesh.position.set(
           base.x + Math.cos(elapsed * (0.45 + index % 3 * 0.1) + phase) * radius,
           base.y + Math.sin(elapsed * (0.45 + index % 3 * 0.1) + phase) * radius,
           base.z + Math.sin(elapsed * 0.8 + phase) * radius * 1.6,
         );
         mesh.visible = state.enabledGroups.includes(node.group);
-        mesh.scale.setScalar(node.id === state.selectedId ? 1.45 : 1);
+        mesh.scale.setScalar(node.id === state.selectedId ? 1.35 : 1);
       }
 
       for (const { from, to, line, particle, index } of edges) {
@@ -256,15 +278,21 @@ export default function AtlasScene(props: AtlasSceneProps) {
       }
 
       renderer.render(scene, camera);
+      const connected = new Set(links.flatMap(([from, to]) => from === state.selectedId ? [to] : to === state.selectedId ? [from] : []));
       for (const { node, mesh } of nodeMeshes) {
         const label = labels.current[node.id];
         if (!label) continue;
         const projected = mesh.position.clone().project(camera);
-        const visible = mesh.visible && projected.z > -1 && projected.z < 1;
+        const showLabel = node.id === node.group || node.id === state.selectedId || node.id === hoveredId
+          || (connected.has(node.id) && state.zoom >= 1.1)
+          || (!node.source && state.zoom >= 1.8)
+          || (node.source && state.zoom >= 2.4);
+        const visible = mesh.visible && showLabel && projected.z > -1 && projected.z < 1
+          && Math.abs(projected.x) < 0.94 && Math.abs(projected.y) < 0.94;
         label.style.display = visible ? 'block' : 'none';
         if (!visible) continue;
         label.style.left = `${(projected.x + 1) * width / 2}px`;
-        label.style.top = `${(1 - projected.y) * height / 2 - 18}px`;
+        label.style.top = `${(1 - projected.y) * height / 2 - 11}px`;
         label.style.zIndex = String(Math.round(2500 - mesh.position.distanceTo(camera.position)));
         label.style.opacity = node.id === state.selectedId ? '1' : node.group === 'rules' && state.mode === 'implementation' ? '0.55' : '0.86';
       }
@@ -278,6 +306,7 @@ export default function AtlasScene(props: AtlasSceneProps) {
       renderer.domElement.removeEventListener('pointermove', onPointerMove);
       renderer.domElement.removeEventListener('pointerup', onPointerUp);
       renderer.domElement.removeEventListener('pointercancel', onPointerUp);
+      renderer.domElement.removeEventListener('pointerleave', onPointerLeave);
       renderer.domElement.removeEventListener('wheel', onWheel);
       const geometries = new Set<THREE.BufferGeometry>();
       const usedMaterials = new Set<THREE.Material>();

@@ -199,15 +199,15 @@
   top: 0;
   left: 0;
   display: none;
-  padding: 5px 8px;
+  padding: 3px 6px;
   border: 1px solid;
   border-radius: 999px;
-  background: rgba(19, 26, 33, .88);
+  background: rgba(19, 26, 33, .82);
   color: #f7f8fa;
-  font-size: 11px;
+  font-size: 9px;
   white-space: nowrap;
   transform: translate(-50%, -50%);
-  box-shadow: 0 5px 14px rgba(0, 0, 0, .5);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, .35);
   transition: border-color 180ms ease, background-color 180ms ease;
 }
 

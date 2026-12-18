@@ -272,7 +272,7 @@ export default function EthereumAtlas() {
           />
           <span className={styles.mapStats}>{nodes.length}개 주제 · {links.length}개 연결 · {Math.round(zoom * 100)}%</span>
           <span className={styles.mapCaption}>
-            드래그해 3D 지도를 회전하고 휠로 확대할 수 있습니다. 노드는 공간 안에서 움직입니다.
+            드래그로 회전 · 휠로 확대 · 작은 노드에 포인터를 올리면 이름이 보입니다.
           </span>
         </section>
 
