@@ -177,90 +177,44 @@
   );
 }
 
-.graph {
+.sceneHost {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  z-index: 0;
+}
+
+.sceneCanvas {
   display: block;
-  width: min(100%, 780px);
-  aspect-ratio: 1;
-  max-height: 100%;
+  width: 100%;
+  height: 100%;
   touch-action: none;
   cursor: grab;
 }
 
-.graph:active {
-  cursor: grabbing;
+.sceneCanvas:active { cursor: grabbing; }
+
+.sceneLabel {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: none;
+  padding: 5px 8px;
+  border: 1px solid;
+  border-radius: 999px;
+  background: rgba(19, 26, 33, .88);
+  color: #f7f8fa;
+  font-size: 11px;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 5px 14px rgba(0, 0, 0, .5);
+  transition: border-color 180ms ease, background-color 180ms ease;
 }
 
-.node {
-  cursor: pointer;
-  outline: none;
-  transition: opacity 220ms ease, filter 220ms ease;
-}
-
-.node:hover,
-.node:focus-visible {
-  filter: drop-shadow(0 3px 9px rgba(20, 210, 230, .4));
-}
-
-.nodeFace {
-  filter: drop-shadow(0 4px 5px rgba(0, 0, 0, .55));
-}
-
-.clusterRing {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: orbit 70s linear infinite;
-}
-
-@keyframes orbit {
-  to { transform: rotate(360deg); }
-}
-
-.edgeParticle {
-  pointer-events: none;
-  filter: drop-shadow(0 0 5px currentColor);
-}
-
-.node:hover rect,
-.node:focus-visible rect {
-  stroke: #fff;
-  stroke-width: 2;
-}
-
-.activeLink {
-  filter: drop-shadow(0 0 4px currentColor);
-  transition: stroke-opacity 180ms ease, stroke-width 180ms ease;
-}
-
-.selectionPulse,
-.flowMarker {
-  pointer-events: none;
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: nodePulse 2s ease-in-out infinite;
-}
-
-.selectionPulse { stroke-width: 2; }
-.flowMarker { fill: none; stroke: #21dbed; stroke-width: 2; }
-
-@keyframes nodePulse {
-  50% { opacity: .35; transform: scale(1.35); }
-}
-
-.flowPath {
-  fill: none;
-  stroke: #21dbed;
-  stroke-width: 2.5;
-  stroke-dasharray: 7 9;
-  stroke-linecap: round;
-  filter: drop-shadow(0 0 5px #00cde4);
-  animation: flow 1.3s linear infinite;
-}
-
-@keyframes flow {
-  to {
-    stroke-dashoffset: -32;
-  }
-}
+.sceneModule { border-radius: 5px; background: rgba(28, 39, 46, .92); }
+.sceneSelected { background: rgba(12, 44, 53, .98); outline: 1px solid #fff; }
+.sceneLabel:hover, .sceneLabel:focus-visible { background: #2d4851; outline: 1px solid #fff; }
+.sceneError { position: absolute; top: 50%; width: 100%; text-align: center; color: #f7f8fa; }
 
 .mapTools {
   position: absolute;
@@ -389,11 +343,6 @@
 .analysisLink { display: block; width: fit-content; margin-top: 9px; color: var(--atlas-accent); font-size: 13px; font-weight: 700; }
 .analysisLink:hover { text-decoration: underline; }
 
-@media (prefers-reduced-motion: reduce) {
-  .selectionPulse, .flowMarker, .flowPath, .clusterRing { animation: none; }
-  .edgeParticle { display: none; }
-}
-
 .timeline {
   min-height: 92px;
   display: flex;
@@ -520,11 +469,5 @@
   }
   .steps {
     min-width: 510px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .flowPath {
-    animation: none;
   }
 }

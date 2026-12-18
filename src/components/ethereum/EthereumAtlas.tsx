@@ -1,9 +1,10 @@
 'use client';
 // 이더리움 관계망 초안의 탐색과 흐름 재생을 제공한다.
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { allAnalysis, analysisHref, atlasSource, baseline, flows } from './analysis-data';
+import AtlasScene from './AtlasScene';
 import {
   flowSteps,
   groups,
@@ -14,7 +15,6 @@ import {
 import styles from './EthereumAtlas.module.css';
 
 const allGroups = groups.map((group) => group.id);
-const anchorIds = new Set<GroupId>(allGroups);
 const nodeMap = new Map(nodes.map((node) => [node.id, node]));
 const analysisMap = new Map(allAnalysis.map((entry) => [entry.id, entry]));
 const flowIdsByNode: Record<string, string[]> = {
@@ -49,9 +49,10 @@ export default function EthereumAtlas() {
   const [playing, setPlaying] = useState(false);
   const [showLinks, setShowLinks] = useState(true);
   const [showFlow, setShowFlow] = useState(true);
+  const [motionEnabled, setMotionEnabled] = useState(true);
   const [zoom, setZoom] = useState(1);
   const [center, setCenter] = useState({ x: 400, y: 400 });
-  const drag = useRef<{ x: number; y: number } | null>(null);
+  const [viewReset, setViewReset] = useState(0);
 
   useEffect(() => {
     if (!playing) return;
@@ -84,7 +85,6 @@ export default function EthereumAtlas() {
     .filter((source, index, all) => all.findIndex((item) => item.url === source.url) === index)
     .slice(0, 4);
   const selectedGroup = groups.find((group) => group.id === selected.group)!;
-  const activeFlowNode = nodeMap.get(flowSteps[step].nodeId)!;
   const searchResults = useMemo(() => {
     const term = query.trim().toLowerCase();
     return term
@@ -94,14 +94,6 @@ export default function EthereumAtlas() {
       : [];
   }, [query]);
   const isVisible = (group: GroupId) => enabledGroups.includes(group);
-  const groupOpacity = (group: GroupId) =>
-    mode === 'rules'
-      ? group === 'rules' || group === 'engine'
-        ? 1
-        : 0.72
-      : group === 'rules'
-        ? 0.5
-        : 1;
   const toggleGroup = (group: GroupId) => {
     const next = enabledGroups.includes(group)
       ? enabledGroups.filter((item) => item !== group)
@@ -146,6 +138,7 @@ export default function EthereumAtlas() {
               setSelectedId('rules');
               setCenter({ x: 400, y: 400 });
               setZoom(1);
+              setViewReset((value) => value + 1);
             }}
             aria-pressed={mode === 'rules'}
           >
@@ -160,6 +153,7 @@ export default function EthereumAtlas() {
               setSelectedId('prysm');
               setCenter({ x: 400, y: 400 });
               setZoom(1);
+              setViewReset((value) => value + 1);
             }}
             aria-pressed={mode === 'implementation'}
           >
@@ -248,215 +242,37 @@ export default function EthereumAtlas() {
               onClick={() => {
                 setCenter({ x: 400, y: 400 });
                 setZoom(1);
+                setViewReset((value) => value + 1);
               }}
               aria-label="지도 초기화"
             >
               ⌖
             </button>
+            <button
+              onClick={() => setMotionEnabled((value) => !value)}
+              aria-label={motionEnabled ? '노드 움직임 일시정지' : '노드 움직임 재개'}
+              aria-pressed={!motionEnabled}
+            >
+              {motionEnabled ? 'Ⅱ' : '▶'}
+            </button>
           </div>
-          <svg
-            className={styles.graph}
-            viewBox={`${center.x - 400 / zoom} ${center.y - 400 / zoom} ${800 / zoom} ${800 / zoom}`}
-            onPointerDown={(event) => {
-              if ((event.target as Element).closest('[role="button"]')) return;
-              drag.current = { x: event.clientX, y: event.clientY };
-              event.currentTarget.setPointerCapture(event.pointerId);
-            }}
-            onPointerMove={(event) => {
-              if (!drag.current) return;
-              const rect = event.currentTarget.getBoundingClientRect();
-              const factor = 800 / zoom / rect.width;
-              const dx = event.clientX - drag.current.x;
-              const dy = event.clientY - drag.current.y;
-              if (Math.abs(dx) + Math.abs(dy) > 0) {
-                setCenter((current) => ({
-                  x: current.x - dx * factor,
-                  y: current.y - dy * factor,
-                }));
-                drag.current = { x: event.clientX, y: event.clientY };
-              }
-            }}
-            onPointerUp={() => {
-              drag.current = null;
-            }}
-            onPointerCancel={() => {
-              drag.current = null;
-            }}
-          >
-            <defs>
-              <radialGradient id="atlas-sphere" cx="36%" cy="24%" r="78%">
-                <stop offset="0%" stopColor="#27343d" />
-                <stop offset="55%" stopColor="#1c252d" />
-                <stop offset="100%" stopColor="#10151b" />
-              </radialGradient>
-              {groups.map((group) => (
-                <g key={group.id}>
-                  <radialGradient id={`halo-${group.id}`}>
-                    <stop offset="0%" stopColor={group.color} stopOpacity="0.25" />
-                    <stop offset="100%" stopColor={group.color} stopOpacity="0" />
-                  </radialGradient>
-                  <radialGradient id={`surface-${group.id}`} cx="25%" cy="18%" r="85%">
-                    <stop offset="0%" stopColor={group.color} stopOpacity="0.5" />
-                    <stop offset="55%" stopColor="#252e36" />
-                    <stop offset="100%" stopColor="#14191e" />
-                  </radialGradient>
-                </g>
-              ))}
-            </defs>
-            <circle
-              cx="400"
-              cy="400"
-              r="346"
-              fill="url(#atlas-sphere)"
-              stroke="#53717c"
-              strokeOpacity="0.55"
-            />
-            {groups
-              .filter((group) => isVisible(group.id))
-              .map((group) => (
-                <g key={group.id}>
-                  <circle
-                    cx={group.x}
-                    cy={group.y}
-                    r={group.radius * 1.35}
-                    fill={`url(#halo-${group.id})`}
-                    opacity={groupOpacity(group.id)}
-                  />
-                  <circle
-                    cx={group.x}
-                    cy={group.y}
-                    r={group.radius + 20}
-                    fill="none"
-                    stroke={group.color}
-                    strokeDasharray="3 10"
-                    strokeOpacity={group.id === selected.group ? 0.38 : 0.12}
-                    className={styles.clusterRing}
-                  />
-                </g>
-              ))}
-            {showLinks &&
-              links.map(([fromId, toId]) => {
-                const from = nodeMap.get(fromId)!;
-                const to = nodeMap.get(toId)!;
-                const active = fromId === selected.id || toId === selected.id;
-                return isVisible(from.group) && isVisible(to.group) ? (
-                  <g key={`${fromId}-${toId}`}>
-                    <line
-                      x1={from.x}
-                      y1={from.y}
-                      x2={to.x}
-                      y2={to.y}
-                      stroke={active ? selectedGroup.color : '#a6b8c0'}
-                      strokeOpacity={active ? 0.9 : 0.24}
-                      strokeWidth={active ? 2.4 : 1.1}
-                      className={active ? styles.activeLink : undefined}
-                    />
-                    {active && (
-                      <circle r="3" fill={selectedGroup.color} className={styles.edgeParticle}>
-                        <animate attributeName="cx" from={from.x} to={to.x} dur="2.3s" repeatCount="indefinite" />
-                        <animate attributeName="cy" from={from.y} to={to.y} dur="2.3s" repeatCount="indefinite" />
-                      </circle>
-                    )}
-                  </g>
-                ) : null;
-              })}
-            {showFlow &&
-              flowSteps.slice(1, step + 1).map((item, index) => {
-                const from = nodeMap.get(flowSteps[index].nodeId)!;
-                const to = nodeMap.get(item.nodeId)!;
-                return isVisible(from.group) && isVisible(to.group) ? (
-                  <line
-                    key={`${from.id}-${to.id}`}
-                    x1={from.x}
-                    y1={from.y}
-                    x2={to.x}
-                    y2={to.y}
-                    className={styles.flowPath}
-                  />
-                ) : null;
-              })}
-            {showFlow && isVisible(activeFlowNode.group) && (
-              <circle
-                cx={activeFlowNode.x}
-                cy={activeFlowNode.y}
-                r="13"
-                className={styles.flowMarker}
-              />
-            )}
-            {nodes
-              .filter((node) => isVisible(node.group))
-              .map((node) => {
-                const anchor = anchorIds.has(node.id as GroupId);
-                const group = groups.find((item) => item.id === node.group)!;
-                const selectedNode = node.id === selectedId;
-                const moduleNode = Boolean(node.source);
-                const width = Math.max(
-                  66,
-                  node.label.length * (anchor ? 11 : moduleNode ? 8.5 : 7.5) + 26,
-                );
-                return (
-                  <g
-                    key={node.id}
-                    className={styles.node}
-                    opacity={selectedNode ? 1 : groupOpacity(node.group) * (connectedIds.has(node.id) ? 1 : 0.55)}
-                    role="button"
-                    tabIndex={0}
-                    aria-label={`${node.label} 선택`}
-                    onClick={() => selectNode(node.id)}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter' || event.key === ' ') {
-                        event.preventDefault();
-                        selectNode(node.id);
-                      }
-                    }}
-                  >
-                    {selectedNode && (
-                      <circle
-                        cx={node.x}
-                        cy={node.y}
-                        r={anchor ? 15 : 13}
-                        fill="none"
-                        stroke={group.color}
-                        className={styles.selectionPulse}
-                      />
-                    )}
-                    <circle
-                      cx={node.x}
-                      cy={node.y}
-                      r={anchor ? 9 : moduleNode ? 6 : 5}
-                      fill={`url(#surface-${group.id})`}
-                      stroke={selectedNode ? '#fff' : 'none'}
-                      strokeWidth="2"
-                      className={styles.nodeFace}
-                    />
-                    <rect
-                      x={node.x - width / 2}
-                      y={node.y - (anchor ? 42 : 32)}
-                      width={width}
-                      height={anchor ? 27 : 21}
-                      rx={moduleNode ? 5 : 11}
-                      fill={moduleNode ? `url(#surface-${group.id})` : '#202227'}
-                      stroke={selectedNode ? '#fff' : group.color}
-                      strokeOpacity={anchor || selectedNode || moduleNode ? 0.9 : 0.55}
-                      className={styles.nodeFace}
-                    />
-                    <text
-                      x={node.x}
-                      y={node.y - (anchor ? 24 : 17)}
-                      textAnchor="middle"
-                      fill="#f6f7f8"
-                      fontSize={anchor ? 15 : moduleNode ? 11 : 10}
-                      fontWeight={anchor || moduleNode ? 700 : 500}
-                    >
-                      {node.label}
-                    </text>
-                  </g>
-                );
-              })}
-          </svg>
+          <AtlasScene
+            selectedId={selectedId}
+            enabledGroups={enabledGroups}
+            showLinks={showLinks}
+            showFlow={showFlow}
+            step={step}
+            zoom={zoom}
+            center={center}
+            mode={mode}
+            motionEnabled={motionEnabled}
+            viewReset={viewReset}
+            onSelect={selectNode}
+            onZoom={changeZoom}
+          />
           <span className={styles.mapStats}>{nodes.length}개 주제 · {links.length}개 연결 · {Math.round(zoom * 100)}%</span>
           <span className={styles.mapCaption}>
-            노드를 선택하면 직접 연결된 관계가 강조됩니다. 지도를 끌어서 이동할 수 있습니다.
+            드래그해 3D 지도를 회전하고 휠로 확대할 수 있습니다. 노드는 공간 안에서 움직입니다.
           </span>
         </section>
 

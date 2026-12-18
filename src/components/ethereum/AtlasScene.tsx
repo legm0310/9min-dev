@@ -1,0 +1,317 @@
+'use client';
+// 이더리움 관계망을 회전 가능한 WebGL 3D 장면으로 렌더링한다.
+
+import { useEffect, useRef, useState } from 'react';
+import * as THREE from 'three';
+import { flowSteps, groups, links, nodes, type GroupId } from './atlas-data';
+import styles from './EthereumAtlas.module.css';
+
+interface AtlasSceneProps {
+  selectedId: string;
+  enabledGroups: GroupId[];
+  showLinks: boolean;
+  showFlow: boolean;
+  step: number;
+  zoom: number;
+  center: { x: number; y: number };
+  mode: 'rules' | 'implementation';
+  motionEnabled: boolean;
+  viewReset: number;
+  onSelect: (id: string) => void;
+  onZoom: (delta: number) => void;
+}
+
+const groupDepth: Record<GroupId, number> = {
+  rules: -75,
+  prysm: 55,
+  engine: 120,
+  geth: 25,
+  storage: -55,
+};
+const groupColor = new Map(groups.map((group) => [group.id, group.color]));
+const nodeById = new Map(nodes.map((node) => [node.id, node]));
+const worldPoint = (x: number, y: number, z: number) => new THREE.Vector3((x - 400) * 0.88, (400 - y) * 0.88, z);
+
+export default function AtlasScene(props: AtlasSceneProps) {
+  const { selectedId, onSelect } = props;
+  const host = useRef<HTMLDivElement>(null);
+  const labels = useRef<Record<string, HTMLButtonElement | null>>({});
+  const current = useRef(props);
+  const [unavailable, setUnavailable] = useState(false);
+  current.current = props;
+
+  useEffect(() => {
+    const element = host.current;
+    if (!element) return;
+
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'high-performance' });
+    } catch {
+      setUnavailable(true);
+      return;
+    }
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.domElement.className = styles.sceneCanvas;
+    element.prepend(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(43, 1, 1, 2500);
+    const target = new THREE.Vector3();
+    const desiredTarget = new THREE.Vector3();
+    const light = new THREE.PointLight(0xffffff, 850, 1400);
+    light.position.set(-220, 320, 520);
+    scene.add(light, new THREE.AmbientLight(0x93b6cc, 1.2));
+
+    const shell = new THREE.Mesh(
+      new THREE.SphereGeometry(365, 36, 24),
+      new THREE.MeshPhongMaterial({ color: 0x10202b, transparent: true, opacity: 0.18, side: THREE.BackSide, depthWrite: false }),
+    );
+    const wire = new THREE.Mesh(
+      new THREE.SphereGeometry(365, 16, 10),
+      new THREE.MeshBasicMaterial({ color: 0x527d8b, wireframe: true, transparent: true, opacity: 0.085, depthWrite: false }),
+    );
+    scene.add(shell, wire);
+
+    const rings = [0, 1].map((index) => {
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(363, 0.75, 5, 120),
+        new THREE.MeshBasicMaterial({ color: index ? 0x466e80 : 0x6297a2, transparent: true, opacity: 0.27 }),
+      );
+      ring.rotation.set(index ? 0.8 : 0.15, index ? -0.5 : 0.3, 0);
+      scene.add(ring);
+      return ring;
+    });
+
+    const clusterGeometry = new THREE.SphereGeometry(1, 20, 12);
+    groups.forEach((group) => {
+      const mesh = new THREE.Mesh(
+        clusterGeometry,
+        new THREE.MeshPhongMaterial({ color: group.color, transparent: true, opacity: 0.065, depthWrite: false, side: THREE.BackSide }),
+      );
+      mesh.position.copy(worldPoint(group.x, group.y, groupDepth[group.id]));
+      mesh.scale.setScalar(group.radius * 0.85);
+      scene.add(mesh);
+    });
+
+    const sphereGeometries = [6, 8, 12].map((radius) => new THREE.SphereGeometry(radius, 16, 12));
+    const materials = new Map(groups.map((group) => [group.id, new THREE.MeshPhongMaterial({
+      color: group.color,
+      emissive: group.color,
+      emissiveIntensity: 0.3,
+      shininess: 85,
+      specular: 0xffffff,
+    })]));
+    const nodeMeshes = nodes.map((node, index) => {
+      const anchor = node.id === node.group;
+      const mesh = new THREE.Mesh(
+        sphereGeometries[anchor ? 2 : node.source ? 1 : 0],
+        materials.get(node.group)!,
+      );
+      mesh.userData.id = node.id;
+      scene.add(mesh);
+      return { node, mesh, index, base: worldPoint(node.x, node.y, groupDepth[node.group] + (index % 5 - 2) * 12) };
+    });
+    const meshById = new Map(nodeMeshes.map(({ node, mesh }) => [node.id, mesh]));
+
+    const edges = links.map(([from, to], index) => {
+      const geometry = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+      const material = new THREE.LineBasicMaterial({ color: groupColor.get(nodeById.get(from)!.group), transparent: true, opacity: 0.22, depthWrite: false });
+      const line = new THREE.Line(geometry, material);
+      const particle = new THREE.Mesh(
+        new THREE.SphereGeometry(2.7, 8, 6),
+        new THREE.MeshBasicMaterial({ color: groupColor.get(nodeById.get(from)!.group) }),
+      );
+      scene.add(line, particle);
+      return { from, to, line, particle, index };
+    });
+    const flowEdges = flowSteps.slice(1).map((item, index) => {
+      const line = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]),
+        new THREE.LineBasicMaterial({ color: 0x21dbed, transparent: true, opacity: 0.9, depthWrite: false }),
+      );
+      scene.add(line);
+      return { from: flowSteps[index].nodeId, to: item.nodeId, line, index };
+    });
+
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    const clock = new THREE.Clock();
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const drag = { x: 0, y: 0, active: false, moved: false };
+    let yaw = -0.23;
+    let pitch = 0.14;
+    let lastReset = current.current.viewReset;
+    let elapsed = 0;
+    let frame = 0;
+    let width = 1;
+    let height = 1;
+
+    const resize = () => {
+      width = element.clientWidth;
+      height = element.clientHeight;
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+      renderer.setSize(width, height, false);
+    };
+    const observer = new ResizeObserver(resize);
+    observer.observe(element);
+    resize();
+
+    const onPointerDown = (event: PointerEvent) => {
+      drag.x = event.clientX;
+      drag.y = event.clientY;
+      drag.active = true;
+      drag.moved = false;
+      renderer.domElement.setPointerCapture(event.pointerId);
+    };
+    const onPointerMove = (event: PointerEvent) => {
+      if (!drag.active) return;
+      const dx = event.clientX - drag.x;
+      const dy = event.clientY - drag.y;
+      if (Math.abs(dx) + Math.abs(dy) > 2) drag.moved = true;
+      yaw += dx * 0.006;
+      pitch = THREE.MathUtils.clamp(pitch + dy * 0.006, -1.05, 1.05);
+      drag.x = event.clientX;
+      drag.y = event.clientY;
+    };
+    const onPointerUp = (event: PointerEvent) => {
+      drag.active = false;
+      if (drag.moved) return;
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.set((event.clientX - rect.left) / rect.width * 2 - 1, -(event.clientY - rect.top) / rect.height * 2 + 1);
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(nodeMeshes.map(({ mesh }) => mesh).filter((mesh) => mesh.visible));
+      const id = hits[0]?.object.userData.id as string | undefined;
+      if (id) current.current.onSelect(id);
+    };
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      current.current.onZoom(event.deltaY > 0 ? -0.15 : 0.15);
+    };
+    renderer.domElement.addEventListener('pointerdown', onPointerDown);
+    renderer.domElement.addEventListener('pointermove', onPointerMove);
+    renderer.domElement.addEventListener('pointerup', onPointerUp);
+    renderer.domElement.addEventListener('pointercancel', onPointerUp);
+    renderer.domElement.addEventListener('wheel', onWheel, { passive: false });
+
+    const draw = () => {
+      frame = requestAnimationFrame(draw);
+      const state = current.current;
+      if (state.viewReset !== lastReset) {
+        yaw = -0.23;
+        pitch = 0.14;
+        lastReset = state.viewReset;
+      }
+      const delta = Math.min(clock.getDelta(), 0.05);
+      if (state.motionEnabled && !reducedMotion) elapsed += delta;
+      const center = state.center;
+      desiredTarget.copy(worldPoint(center.x, center.y, 0));
+      target.lerp(desiredTarget, 0.12);
+      const distance = 1100 / state.zoom;
+      camera.position.set(
+        target.x + Math.sin(yaw) * Math.cos(pitch) * distance,
+        target.y + Math.sin(pitch) * distance,
+        target.z + Math.cos(yaw) * Math.cos(pitch) * distance,
+      );
+      camera.lookAt(target);
+      rings[0].rotation.y = elapsed * 0.08 + 0.3;
+      rings[1].rotation.x = elapsed * -0.06 + 0.8;
+
+      for (const { node, mesh, index, base } of nodeMeshes) {
+        const anchor = node.id === node.group;
+        const phase = index * 2.13;
+        const radius = anchor ? 3 : node.source ? 14 : 9;
+        mesh.position.set(
+          base.x + Math.cos(elapsed * (0.45 + index % 3 * 0.1) + phase) * radius,
+          base.y + Math.sin(elapsed * (0.45 + index % 3 * 0.1) + phase) * radius,
+          base.z + Math.sin(elapsed * 0.8 + phase) * radius * 1.6,
+        );
+        mesh.visible = state.enabledGroups.includes(node.group);
+        mesh.scale.setScalar(node.id === state.selectedId ? 1.45 : 1);
+      }
+
+      for (const { from, to, line, particle, index } of edges) {
+        const a = meshById.get(from)!;
+        const b = meshById.get(to)!;
+        const active = from === state.selectedId || to === state.selectedId;
+        line.visible = state.showLinks && a.visible && b.visible;
+        particle.visible = line.visible && active && state.motionEnabled && !reducedMotion;
+        const positions = line.geometry.attributes.position as THREE.BufferAttribute;
+        positions.setXYZ(0, a.position.x, a.position.y, a.position.z);
+        positions.setXYZ(1, b.position.x, b.position.y, b.position.z);
+        positions.needsUpdate = true;
+        (line.material as THREE.LineBasicMaterial).opacity = active ? 0.85 : 0.16;
+        if (particle.visible) particle.position.lerpVectors(a.position, b.position, (elapsed * 0.48 + index * 0.17) % 1);
+      }
+      for (const { from, to, line, index } of flowEdges) {
+        const a = meshById.get(from)!;
+        const b = meshById.get(to)!;
+        line.visible = state.showFlow && index < state.step && a.visible && b.visible;
+        const positions = line.geometry.attributes.position as THREE.BufferAttribute;
+        positions.setXYZ(0, a.position.x, a.position.y, a.position.z);
+        positions.setXYZ(1, b.position.x, b.position.y, b.position.z);
+        positions.needsUpdate = true;
+      }
+
+      renderer.render(scene, camera);
+      for (const { node, mesh } of nodeMeshes) {
+        const label = labels.current[node.id];
+        if (!label) continue;
+        const projected = mesh.position.clone().project(camera);
+        const visible = mesh.visible && projected.z > -1 && projected.z < 1;
+        label.style.display = visible ? 'block' : 'none';
+        if (!visible) continue;
+        label.style.left = `${(projected.x + 1) * width / 2}px`;
+        label.style.top = `${(1 - projected.y) * height / 2 - 18}px`;
+        label.style.zIndex = String(Math.round(2500 - mesh.position.distanceTo(camera.position)));
+        label.style.opacity = node.id === state.selectedId ? '1' : node.group === 'rules' && state.mode === 'implementation' ? '0.55' : '0.86';
+      }
+    };
+    draw();
+
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      renderer.domElement.removeEventListener('pointerdown', onPointerDown);
+      renderer.domElement.removeEventListener('pointermove', onPointerMove);
+      renderer.domElement.removeEventListener('pointerup', onPointerUp);
+      renderer.domElement.removeEventListener('pointercancel', onPointerUp);
+      renderer.domElement.removeEventListener('wheel', onWheel);
+      const geometries = new Set<THREE.BufferGeometry>();
+      const usedMaterials = new Set<THREE.Material>();
+      scene.traverse((object) => {
+        if (object instanceof THREE.Mesh || object instanceof THREE.Line) {
+          geometries.add(object.geometry);
+          const material = object.material;
+          if (Array.isArray(material)) material.forEach((item) => usedMaterials.add(item));
+          else usedMaterials.add(material);
+        }
+      });
+      geometries.forEach((geometry) => geometry.dispose());
+      usedMaterials.forEach((material) => material.dispose());
+      renderer.dispose();
+      renderer.domElement.remove();
+    };
+  }, []);
+
+  return (
+    <div ref={host} className={styles.sceneHost} aria-label="회전 가능한 이더리움 3D 관계망">
+      {unavailable && <p className={styles.sceneError}>이 브라우저에서는 WebGL 지도를 표시할 수 없습니다.</p>}
+      {nodes.map((node) => (
+        <button
+          key={node.id}
+          ref={(element) => { labels.current[node.id] = element; }}
+          type="button"
+          className={`${styles.sceneLabel} ${node.source ? styles.sceneModule : ''} ${node.id === selectedId ? styles.sceneSelected : ''}`}
+          style={{ borderColor: groupColor.get(node.group) }}
+          onClick={() => onSelect(node.id)}
+          aria-label={`${node.label} 선택`}
+        >
+          {node.label}
+        </button>
+      ))}
+    </div>
+  );
+}
