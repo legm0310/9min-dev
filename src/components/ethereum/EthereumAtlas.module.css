@@ -234,6 +234,7 @@
 }
 
 .sceneModule { border-radius: 5px; }
+.directoryHover { pointer-events: none; max-width: 230px; overflow: hidden; text-overflow: ellipsis; z-index: 2; }
 .sceneSelected { background: var(--atlas-label-selected); outline: 1px solid var(--atlas-text); }
 .sceneLabel:hover, .sceneLabel:focus-visible { background: var(--atlas-label-hover); outline: 1px solid var(--atlas-text); }
 .sceneError { position: absolute; top: 50%; width: 100%; text-align: center; color: var(--atlas-text); }

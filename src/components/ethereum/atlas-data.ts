@@ -1,4 +1,6 @@
-// 이더리움 관계망의 대표 노드와 군집 위치를 정의한다.
+// 이더리움 관계망의 대표 노드와 전체 디렉터리 군집을 정의한다.
+
+import { directoryLinks, directoryNodes } from './atlas-inventory';
 
 export type GroupId = 'rules' | 'prysm' | 'engine' | 'geth' | 'storage';
 
@@ -11,6 +13,8 @@ export interface AtlasNode {
   description: string;
   analysisId?: string;
   source?: { client: 'geth' | 'prysm' | 'consensus' | 'execution'; path: string };
+  z?: number;
+  directory?: { client: 'geth' | 'prysm'; path: string; url: string; category: string };
 }
 
 export const groups: {
@@ -56,7 +60,7 @@ export const groups: {
   },
 ];
 
-export const nodes: AtlasNode[] = [
+const representativeNodes: AtlasNode[] = [
   {
     id: 'rules',
     label: '이더리움 규칙',
@@ -306,7 +310,7 @@ export const nodes: AtlasNode[] = [
     source: { client: 'geth', path: 'ethdb/database.go' } },
 ];
 
-export const links: [string, string][] = [
+const representativeLinks: [string, string][] = [
   ['rules', 'fork'],
   ['rules', 'transition'],
   ['rules', 'validator'],
@@ -370,6 +374,9 @@ export const links: [string, string][] = [
   ['engine-server', 'geth-payload-server'],
   ['db', 'storage-ethdb'],
 ];
+
+export const nodes = [...representativeNodes, ...directoryNodes];
+export const links = [...representativeLinks, ...directoryLinks];
 
 export const flowSteps = [
   {

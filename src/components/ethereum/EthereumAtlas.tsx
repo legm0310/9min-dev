@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { allAnalysis, analysisHref, atlasSource, baseline, flows } from './analysis-data';
 import AtlasScene from './AtlasScene';
+import { directoryNodes } from './atlas-inventory';
 import {
   flowSteps,
   groups,
@@ -79,7 +80,9 @@ export default function EthereumAtlas() {
   const connectedNodes = nodes.filter((node) => node.id !== selected.id && connectedIds.has(node.id));
   const relatedFlows = flows.filter((flow) =>
     (flowIdsByNode[selected.id] ?? (selected.analysisId ? [selected.analysisId] : [])).includes(flow.id));
-  const directSource = selected.source ? atlasSource(selected.source.client, selected.source.path) : null;
+  const directSource = selected.directory
+    ? { label: selected.directory.path, url: selected.directory.url }
+    : selected.source ? atlasSource(selected.source.client, selected.source.path) : null;
   const sources = [directSource, ...(selectedAnalysis?.sections.flatMap((section) => section.sources) ?? [])]
     .filter((source) => source !== null)
     .filter((source, index, all) => all.findIndex((item) => item.url === source.url) === index)
@@ -270,7 +273,7 @@ export default function EthereumAtlas() {
             onSelect={selectNode}
             onZoom={changeZoom}
           />
-          <span className={styles.mapStats}>{nodes.length}개 주제 · {links.length}개 연결 · {Math.round(zoom * 100)}%</span>
+          <span className={styles.mapStats}>{nodes.length - directoryNodes.length}개 분석 노드 · {directoryNodes.length}개 디렉터리 · {Math.round(zoom * 100)}%</span>
           <span className={styles.mapCaption}>
             드래그로 회전 · 휠로 확대 · 작은 노드에 포인터를 올리면 이름이 보입니다.
           </span>
@@ -286,12 +289,12 @@ export default function EthereumAtlas() {
               {selectedGroup.label}
             </span>
             <h3>{selected.label}</h3>
-            <p>{selected.source ? selected.description : selectedAnalysis?.summary ?? selected.description}</p>
-            {selected.source && <span className={styles.sourcePath}>{selected.source.path}</span>}
+            <p>{selected.source || selected.directory ? selected.description : selectedAnalysis?.summary ?? selected.description}</p>
+            {(selected.source || selected.directory) && <span className={styles.sourcePath}>{selected.source?.path ?? selected.directory?.path}</span>}
             <div className={styles.neighbors}>
-              <h4>직접 연결된 노드</h4>
+              <h4>직접 연결된 노드 · {connectedNodes.length}개</h4>
               <div>
-                {connectedNodes.filter((node) => isVisible(node.group)).map((node) => (
+                {connectedNodes.filter((node) => isVisible(node.group)).slice(0, 24).map((node) => (
                   <button key={node.id} type="button" onClick={() => selectNode(node.id, true)}>
                     <span style={{ backgroundColor: groups.find((group) => group.id === node.group)!.color }} />
                     {node.label}

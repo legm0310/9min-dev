@@ -3,6 +3,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { directoryLinks, directoryNodes } from './atlas-inventory';
 import { flowSteps, groups, links, nodes, type GroupId } from './atlas-data';
 import styles from './EthereumAtlas.module.css';
 
@@ -36,6 +37,7 @@ export default function AtlasScene(props: AtlasSceneProps) {
   const { selectedId, onSelect } = props;
   const host = useRef<HTMLDivElement>(null);
   const labels = useRef<Record<string, HTMLButtonElement | null>>({});
+  const directoryLabel = useRef<HTMLSpanElement>(null);
   const current = useRef(props);
   const [unavailable, setUnavailable] = useState(false);
   current.current = props;
@@ -99,7 +101,7 @@ export default function AtlasScene(props: AtlasSceneProps) {
       shininess: 85,
       specular: 0xffffff,
     })]));
-    const nodeMeshes = nodes.map((node, index) => {
+    const nodeMeshes = nodes.filter((node) => !node.directory).map((node, index) => {
       const anchor = node.id === node.group;
       const mesh = new THREE.Mesh(
         sphereGeometries[anchor ? 2 : node.source ? 1 : 0],
@@ -112,7 +114,35 @@ export default function AtlasScene(props: AtlasSceneProps) {
     const meshById = new Map(nodeMeshes.map(({ node, mesh }) => [node.id, mesh]));
     const pickableMeshes = nodeMeshes.map(({ mesh }) => mesh);
 
-    const edges = links.map(([from, to], index) => {
+    const directoryBases = directoryNodes.map((node) => worldPoint(node.x, node.y, groupDepth[node.group] + (node.z ?? 0)));
+    const directoryPositions = directoryBases.map((point) => point.clone());
+    const directoryIndex = new Map(directoryNodes.map((node, index) => [node.id, index]));
+    const directoryGeometry = new THREE.BufferGeometry();
+    const directoryCoordinates = new Float32Array(directoryNodes.length * 3);
+    const directoryColors = new Float32Array(directoryNodes.length * 3);
+    directoryGeometry.setAttribute('position', new THREE.BufferAttribute(directoryCoordinates, 3));
+    directoryGeometry.setAttribute('color', new THREE.BufferAttribute(directoryColors, 3));
+    const directoryPoints = new THREE.Points(directoryGeometry, new THREE.PointsMaterial({ size: 3, sizeAttenuation: false, vertexColors: true, transparent: true, opacity: 0.9, depthWrite: false }));
+    scene.add(directoryPoints);
+
+    const directoryLineGeometry = new THREE.BufferGeometry();
+    const directoryLineCoordinates = new Float32Array(directoryLinks.length * 6);
+    directoryLineGeometry.setAttribute('position', new THREE.BufferAttribute(directoryLineCoordinates, 3));
+    const directoryLines = new THREE.LineSegments(directoryLineGeometry, new THREE.LineBasicMaterial({ color: 0x678b97, transparent: true, opacity: 0.28, depthWrite: false }));
+    scene.add(directoryLines);
+    const directoryParent = new Map(directoryLinks.map(([parent, child]) => [child, parent]));
+    const pointFor = (id: string) => {
+      const index = directoryIndex.get(id);
+      return index === undefined ? meshById.get(id)!.position : directoryPositions[index];
+    };
+    const selectedDirectory = new THREE.Mesh(new THREE.SphereGeometry(5, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    const selectedDirectoryLink = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]),
+      new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false }),
+    );
+    scene.add(selectedDirectory, selectedDirectoryLink);
+
+    const edges = links.filter(([, to]) => !nodeById.get(to)?.directory).map(([from, to], index) => {
       const geometry = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
       const material = new THREE.LineBasicMaterial({ color: groupColor.get(nodeById.get(from)!.group), transparent: true, opacity: 0.22, depthWrite: false });
       const line = new THREE.Line(geometry, material);
@@ -171,6 +201,18 @@ export default function AtlasScene(props: AtlasSceneProps) {
         if (next < distance) {
           distance = next;
           nearest = mesh.userData.id as string;
+        }
+      }
+      for (let index = 0; index < directoryNodes.length; index++) {
+        if (!current.current.enabledGroups.includes(directoryNodes[index].group)) continue;
+        projectedPoint.copy(directoryPositions[index]).project(camera);
+        if (projectedPoint.z < -1 || projectedPoint.z > 1) continue;
+        const dx = (projectedPoint.x + 1) * rect.width / 2 - (event.clientX - rect.left);
+        const dy = (1 - projectedPoint.y) * rect.height / 2 - (event.clientY - rect.top);
+        const next = dx * dx + dy * dy;
+        if (next < distance && next < 9 * 9) {
+          distance = next;
+          nearest = directoryNodes[index].id;
         }
       }
       return nearest;
@@ -241,6 +283,16 @@ export default function AtlasScene(props: AtlasSceneProps) {
         flowEdges.forEach(({ line }) => {
           (line.material as THREE.LineBasicMaterial).color.set(dark ? 0x21dbed : 0x007d95);
         });
+        directoryNodes.forEach((node, index) => {
+          const color = new THREE.Color(groupColor.get(node.group)!);
+          if (!dark) color.multiplyScalar(0.48);
+          directoryColors[index * 3] = color.r;
+          directoryColors[index * 3 + 1] = color.g;
+          directoryColors[index * 3 + 2] = color.b;
+        });
+        (directoryGeometry.attributes.color as THREE.BufferAttribute).needsUpdate = true;
+        (directoryLines.material as THREE.LineBasicMaterial).color.set(dark ? 0x7598a4 : 0x6e8791);
+        (directoryLines.material as THREE.LineBasicMaterial).opacity = dark ? 0.31 : 0.34;
         lastDark = dark;
       }
       if (state.viewReset !== lastReset) {
@@ -274,6 +326,54 @@ export default function AtlasScene(props: AtlasSceneProps) {
         );
         mesh.visible = state.enabledGroups.includes(node.group);
         mesh.scale.setScalar(node.id === state.selectedId ? 1.35 : 1);
+      }
+
+      directoryNodes.forEach((node, index) => {
+        const base = directoryBases[index];
+        const point = directoryPositions[index];
+        point.set(
+          base.x + Math.cos(elapsed * 0.35 + index * 1.7) * 2.5,
+          base.y + Math.sin(elapsed * 0.35 + index * 1.7) * 2.5,
+          base.z + Math.sin(elapsed * 0.5 + index * 1.7) * 3,
+        );
+        const offset = index * 3;
+        if (state.enabledGroups.includes(node.group)) {
+          directoryCoordinates[offset] = point.x;
+          directoryCoordinates[offset + 1] = point.y;
+          directoryCoordinates[offset + 2] = point.z;
+        } else {
+          directoryCoordinates[offset] = 5000;
+          directoryCoordinates[offset + 1] = 5000;
+          directoryCoordinates[offset + 2] = 5000;
+        }
+      });
+      (directoryGeometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+      directoryLinks.forEach(([parent, child], index) => {
+        const childNode = nodeById.get(child)!;
+        const parentNode = nodeById.get(parent)!;
+        const visible = state.showLinks && state.enabledGroups.includes(childNode.group) && state.enabledGroups.includes(parentNode.group);
+        const a = pointFor(parent);
+        const b = pointFor(child);
+        const offset = index * 6;
+        directoryLineCoordinates.set(visible
+          ? [a.x, a.y, a.z, b.x, b.y, b.z]
+          : [5000, 5000, 5000, 5000, 5000, 5000], offset);
+      });
+      (directoryLineGeometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+      const selectedIndex = directoryIndex.get(state.selectedId);
+      selectedDirectory.visible = selectedIndex !== undefined && state.enabledGroups.includes(directoryNodes[selectedIndex].group);
+      selectedDirectoryLink.visible = selectedDirectory.visible && state.showLinks;
+      if (selectedDirectory.visible) {
+        selectedDirectory.position.copy(directoryPositions[selectedIndex!]);
+        const color = new THREE.Color(groupColor.get(directoryNodes[selectedIndex!].group)!);
+        if (!dark) color.multiplyScalar(0.48);
+        (selectedDirectory.material as THREE.MeshBasicMaterial).color.copy(color);
+        (selectedDirectoryLink.material as THREE.LineBasicMaterial).color.copy(color);
+        const parent = pointFor(directoryParent.get(state.selectedId)!);
+        const positions = selectedDirectoryLink.geometry.attributes.position as THREE.BufferAttribute;
+        positions.setXYZ(0, parent.x, parent.y, parent.z);
+        positions.setXYZ(1, selectedDirectory.position.x, selectedDirectory.position.y, selectedDirectory.position.z);
+        positions.needsUpdate = true;
       }
 
       for (const { from, to, line, particle, index } of edges) {
@@ -318,6 +418,21 @@ export default function AtlasScene(props: AtlasSceneProps) {
         label.style.zIndex = String(Math.round(2500 - mesh.position.distanceTo(camera.position)));
         label.style.opacity = node.id === state.selectedId ? '1' : node.group === 'rules' && state.mode === 'implementation' ? '0.55' : '0.86';
       }
+      const activeDirectoryId = hoveredId && directoryIndex.has(hoveredId) ? hoveredId : state.selectedId;
+      const activeDirectoryIndex = directoryIndex.get(activeDirectoryId);
+      const tooltip = directoryLabel.current;
+      if (tooltip) {
+        const visible = activeDirectoryIndex !== undefined && state.enabledGroups.includes(directoryNodes[activeDirectoryIndex].group);
+        tooltip.style.display = visible ? 'block' : 'none';
+        if (visible) {
+          const node = directoryNodes[activeDirectoryIndex!];
+          const projected = directoryPositions[activeDirectoryIndex!].clone().project(camera);
+          tooltip.textContent = node.label;
+          tooltip.style.left = `${(projected.x + 1) * width / 2}px`;
+          tooltip.style.top = `${(1 - projected.y) * height / 2 - 13}px`;
+          tooltip.style.borderColor = groupColor.get(node.group)!;
+        }
+      }
     };
     draw();
 
@@ -333,7 +448,7 @@ export default function AtlasScene(props: AtlasSceneProps) {
       const geometries = new Set<THREE.BufferGeometry>();
       const usedMaterials = new Set<THREE.Material>();
       scene.traverse((object) => {
-        if (object instanceof THREE.Mesh || object instanceof THREE.Line) {
+        if (object instanceof THREE.Mesh || object instanceof THREE.Line || object instanceof THREE.Points) {
           geometries.add(object.geometry);
           const material = object.material;
           if (Array.isArray(material)) material.forEach((item) => usedMaterials.add(item));
@@ -350,7 +465,7 @@ export default function AtlasScene(props: AtlasSceneProps) {
   return (
     <div ref={host} className={styles.sceneHost} aria-label="회전 가능한 이더리움 3D 관계망">
       {unavailable && <p className={styles.sceneError}>이 브라우저에서는 WebGL 지도를 표시할 수 없습니다.</p>}
-      {nodes.map((node) => (
+      {nodes.filter((node) => !node.directory).map((node) => (
         <button
           key={node.id}
           ref={(element) => { labels.current[node.id] = element; }}
@@ -363,6 +478,7 @@ export default function AtlasScene(props: AtlasSceneProps) {
           {node.label}
         </button>
       ))}
+      <span ref={directoryLabel} className={`${styles.sceneLabel} ${styles.directoryHover}`} />
     </div>
   );
 }
